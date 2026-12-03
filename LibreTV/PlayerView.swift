@@ -41,6 +41,7 @@ final class PlayerEngine: ObservableObject {
 
     @Published private(set) var title: String = ""
     @Published private(set) var episodeLabel: String = ""
+    @Published private(set) var episodeIndex: Int = 0
     @Published private(set) var hasPrev = false
     @Published private(set) var hasNext = false
 
@@ -67,9 +68,10 @@ final class PlayerEngine: ObservableObject {
         }
     }
 
-    func load(url: URL, startAt: Double, title: String, episodeLabel: String, hasPrev: Bool, hasNext: Bool) {
+    func load(url: URL, startAt: Double, index: Int, title: String, episodeLabel: String, hasPrev: Bool, hasNext: Bool) {
         self.title = title
         self.episodeLabel = episodeLabel
+        self.episodeIndex = index
         self.hasPrev = hasPrev
         self.hasNext = hasNext
 
@@ -154,6 +156,7 @@ struct PlayerPane: View {
     @ObservedObject var engine: PlayerEngine
     var isFullscreen = false
     var onClose: (() -> Void)? = nil
+    var onShowEpisodes: (() -> Void)? = nil
     var onToggleFullscreen: () -> Void = {}
     var onPrev: (() -> Void)? = nil
     var onNext: (() -> Void)? = nil
@@ -202,8 +205,8 @@ struct PlayerPane: View {
 
             Spacer(minLength: 0)
 
-            if isFullscreen, let onClose = onClose {
-                Button(action: onClose) {
+            if isFullscreen, let onShowEpisodes = onShowEpisodes {
+                Button(action: onShowEpisodes) {
                     HStack(spacing: 4) {
                         Image(systemName: "list.bullet")
                             .font(.system(size: 10, weight: .bold))
@@ -320,9 +323,13 @@ struct PlayerPane: View {
 
 struct FullscreenPlayerView: View {
     @ObservedObject var engine: PlayerEngine
+    var episodes: [Episode]
     var onPrev: () -> Void
     var onNext: () -> Void
+    var onSelect: (Int) -> Void
     var onClose: () -> Void
+
+    @State private var showEpisodes = false
 
     var body: some View {
         ZStack {
@@ -332,13 +339,108 @@ struct FullscreenPlayerView: View {
                 engine: engine,
                 isFullscreen: true,
                 onClose: onClose,
+                onShowEpisodes: { withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = true } },
                 onToggleFullscreen: onClose,
                 onPrev: onPrev,
                 onNext: onNext
             )
+
+            if showEpisodes {
+                FullscreenEpisodePicker(
+                    episodes: episodes,
+                    currentIndex: engine.episodeIndex,
+                    onSelect: { index in
+                        withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = false }
+                        if index != engine.episodeIndex {
+                            onSelect(index)
+                        }
+                    },
+                    onDismiss: { withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = false } }
+                )
+            }
         }
         .statusBar(hidden: true)
         .preferredColorScheme(.dark)
         .onAppear { OrientationHelper.enterLandscape() }
+    }
+}
+
+// MARK: - 全屏选集浮窗
+
+struct FullscreenEpisodePicker: View {
+    let episodes: [Episode]
+    let currentIndex: Int
+    var onSelect: (Int) -> Void
+    var onDismiss: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            Color.black.opacity(0.55)
+                .ignoresSafeArea()
+                .onTapGesture { onDismiss() }
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Text("选集")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.white)
+                    Text("共 \(episodes.count) 集")
+                        .font(.system(size: 10))
+                        .foregroundColor(.white.opacity(0.55))
+                    Spacer()
+                    Button(action: onDismiss) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(.white.opacity(0.8))
+                            .frame(width: 30, height: 30)
+                            .background(Color.white.opacity(0.1))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+
+                ScrollView(showsIndicators: false) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                        ForEach(episodes) { episode in
+                            Button(action: {
+                                if episode.index == currentIndex {
+                                    onDismiss()
+                                } else {
+                                    onSelect(episode.index)
+                                }
+                            }) {
+                                Text(String(format: "%02d", episode.index + 1))
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(episode.index == currentIndex ? Color(hex: 0x06121A) : .white)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 38)
+                                    .background(
+                                        Group {
+                                            if episode.index == currentIndex {
+                                                Theme.gradient
+                                            } else {
+                                                Color.white.opacity(0.08)
+                                            }
+                                        }
+                                    )
+                                    .cornerRadius(9)
+                            }
+                            .buttonStyle(PlainButtonStyle())
+                        }
+                    }
+                }
+            }
+            .padding(16)
+            .frame(width: 360)
+            .frame(maxHeight: .infinity)
+            .background(Theme.panel.opacity(0.97))
+            .overlay(
+                Rectangle()
+                    .fill(Theme.line)
+                    .frame(width: 0.5),
+                alignment: .leading
+            )
+            .transition(.move(edge: .trailing))
+        }
     }
 }

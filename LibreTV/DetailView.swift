@@ -114,8 +114,10 @@ struct DetailView: View {
         }) {
             FullscreenPlayerView(
                 engine: engine,
+                episodes: episodes,
                 onPrev: { playPrev() },
                 onNext: { playNext() },
+                onSelect: { index in startPlayback(index) },
                 onClose: { isFullscreen = false }
             )
         }
@@ -505,6 +507,7 @@ struct DetailView: View {
         engine.load(
             url: url,
             startAt: startPosition(for: index),
+            index: index,
             title: currentItem.name,
             episodeLabel: "\(episode.title) · \(currentItem.sourceName)",
             hasPrev: episodes.contains { $0.index < index },
