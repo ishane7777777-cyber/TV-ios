@@ -1,0 +1,191 @@
+import Foundation
+import Combine
+
+final class AppStore: ObservableObject {
+    @Published var sources: [SourceConfig] {
+        didSet { persist(sources, key: Keys.sources) }
+    }
+    @Published var favorites: [SearchItem] {
+        didSet { persist(favorites, key: Keys.favorites) }
+    }
+    @Published var history: [HistoryEntry] {
+        didSet { persist(history, key: Keys.history) }
+    }
+    @Published var filterAdult: Bool {
+        didSet { UserDefaults.standard.set(filterAdult, forKey: Keys.filterAdult) }
+    }
+
+    private enum Keys {
+        static let sources = "libretv.sources.v1"
+        static let favorites = "libretv.favorites.v1"
+        static let history = "libretv.history.v1"
+        static let filterAdult = "libretv.filterAdult"
+    }
+
+    init() {
+        let defaults = UserDefaults.standard
+        filterAdult = defaults.object(forKey: Keys.filterAdult) as? Bool ?? true
+
+        var loadedSources: [SourceConfig] = []
+        if let data = defaults.data(forKey: Keys.sources),
+           let decoded = try? JSONDecoder().decode([SourceConfig].self, from: data),
+           !decoded.isEmpty {
+            loadedSources = decoded
+        } else {
+            loadedSources = SourceConfig.bundled
+        }
+
+        // 升级时补齐内置源，保留用户自己的开关与自定义源
+        let existingKeys = Set(loadedSources.map { $0.key })
+        for bundled in SourceConfig.bundled where !existingKeys.contains(bundled.key) {
+            loadedSources.append(bundled)
+        }
+        sources = loadedSources
+
+        if let data = defaults.data(forKey: Keys.favorites),
+           let decoded = try? JSONDecoder().decode([SearchItem].self, from: data) {
+            favorites = decoded
+        } else {
+            favorites = []
+        }
+
+        if let data = defaults.data(forKey: Keys.history),
+           let decoded = try? JSONDecoder().decode([HistoryEntry].self, from: data) {
+            history = decoded.sorted { $0.updatedAt > $1.updatedAt }
+        } else {
+            history = []
+        }
+    }
+
+    // MARK: 数据源
+
+    var enabledSources: [SourceConfig] {
+        sources.filter { $0.enabled && !$0.url.isEmpty }
+    }
+
+    func source(forKey key: String) -> SourceConfig? {
+        sources.first { $0.key == key }
+    }
+
+    func toggleSource(_ source: SourceConfig) {
+        guard let index = sources.firstIndex(where: { $0.key == source.key }) else { return }
+        sources[index].enabled.toggle()
+    }
+
+    func addSource(name: String, url: String, detail: String?) {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty, !trimmedURL.isEmpty else { return }
+        let key = "custom_\(Int(Date().timeIntervalSince1970))"
+        let detailValue = (detail?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+        sources.append(
+            SourceConfig(key: key, name: trimmedName, url: trimmedURL, detail: detailValue,
+                         enabled: true, isBuiltIn: false)
+        )
+    }
+
+    func updateSource(_ source: SourceConfig, name: String, url: String, detail: String?) {
+        guard let index = sources.firstIndex(where: { $0.key == source.key }) else { return }
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty, !trimmedURL.isEmpty else { return }
+        sources[index].name = trimmedName
+        sources[index].url = trimmedURL
+        let detailValue = (detail?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
+        sources[index].detail = detailValue
+    }
+
+    func deleteSource(_ source: SourceConfig) {
+        sources.removeAll { $0.key == source.key }
+    }
+
+    func resetSources() {
+        sources = SourceConfig.bundled
+    }
+
+    // MARK: 收藏
+
+    func isFavorite(_ item: SearchItem) -> Bool {
+        favorites.contains { $0.id == item.id }
+    }
+
+    func toggleFavorite(_ item: SearchItem) {
+        if let index = favorites.firstIndex(where: { $0.id == item.id }) {
+            favorites.remove(at: index)
+        } else {
+            favorites.insert(item, at: 0)
+        }
+    }
+
+    // MARK: 历史
+
+    func historyEntry(for item: SearchItem) -> HistoryEntry? {
+        history.first { $0.item.id == item.id }
+    }
+
+    func recordProgress(item: SearchItem, episodeIndex: Int, progress: Double, duration: Double) {
+        guard progress > 5 else { return }
+        let entry = HistoryEntry(
+            item: item,
+            episodeIndex: episodeIndex,
+            progress: progress,
+            duration: duration,
+            updatedAt: Date()
+        )
+        if let index = history.firstIndex(where: { $0.item.id == item.id }) {
+            history[index] = entry
+        } else {
+            history.insert(entry, at: 0)
+        }
+        history.sort { $0.updatedAt > $1.updatedAt }
+        if history.count > 60 {
+            history = Array(history.prefix(60))
+        }
+    }
+
+    func removeHistory(_ entry: HistoryEntry) {
+        history.removeAll { $0.item.id == entry.item.id }
+    }
+
+    func clearHistory() {
+        history = []
+    }
+
+    // MARK: 搜索分组
+
+    static func group(_ items: [SearchItem]) -> [SearchGroup] {
+        var order: [String] = []
+        var buckets: [String: [SearchItem]] = [:]
+        var seenSources: [String: Set<String>] = [:]
+        for item in items {
+            let key = normalizedName(item.name)
+            if buckets[key] == nil {
+                order.append(key)
+                seenSources[key] = []
+            }
+            if seenSources[key]?.contains(item.sourceKey) == true {
+                continue
+            }
+            seenSources[key]?.insert(item.sourceKey)
+            buckets[key, default: []].append(item)
+        }
+        return order.compactMap { key in
+            guard let items = buckets[key], let first = items.first else { return nil }
+            return SearchGroup(name: first.name, items: items)
+        }
+    }
+
+    static func normalizedName(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let stripped = trimmed.replacingOccurrences(of: " ", with: "")
+        return stripped.lowercased()
+    }
+
+    // MARK: 持久化
+
+    private func persist<T: Encodable>(_ value: T, key: String) {
+        if let data = try? JSONEncoder().encode(value) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+}

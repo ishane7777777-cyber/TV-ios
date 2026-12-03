@@ -1,39 +1,61 @@
-# LibreTV iOS 客户端
+# LibreTV iOS 客户端（原生 SwiftUI）
 
-把 `https://tv.19lab.top` 包装成一个原生 iOS App，用 WKWebView 全屏加载，
-支持视频内联播放、自动播放、横竖屏切换，自签名后装到自己的 iPhone。
+原生 SwiftUI 影视聚合客户端，默认接入 `https://tv.19lab.top` 聚合接口，
+支持用户自行添加 AppleCMS 数据源。v1 包含：首页、发现、搜索、详情、播放、我的。
 
 ## 功能特点
 
-- 全屏加载 `tv.19lab.top`，无 Safari 地址栏，体验接近原生
-- 视频内联播放（不被 iOS 强制全屏）、直播流自动播放、支持 AirPlay / 画中画
-- 已禁用页面缩放和橡皮筋滚动，竖屏横屏均适配
-- 已配置 `NSAppTransportSecurity` 允许 http 直播源
-- 后台保活音频（切到后台直播声音不中断）
-- App 图标取自网站图标，已处理为无透明通道（App Store 合规）
+- 100% 原生 SwiftUI，无 WKWebView
+- 首页 / 发现：豆瓣热门片单，点按后自动跨源搜索
+- 搜索：并行查询所有已启用的数据源，同名结果自动合并
+- 详情：多线路切换、选集、收藏、简介与演职人员
+- 播放：内置 AVPlayer 播放 HLS，自动记录观看进度
+- 数据源：内置 9 个源，可开关、编辑、删除、添加自定义源
+- 设置：成人内容过滤、清空历史、恢复默认源
+- 收藏 / 历史 / 数据源均保存在本机 UserDefaults
+
+> v1 暂未接入直播频道。
+
+## 目录结构
+
+```
+LibreTV/
+├─ LibreTVApp.swift        入口
+├─ ContentView.swift       四栏 Tab 根视图
+├─ Theme.swift             配色与外观
+├─ Models.swift            数据模型
+├─ APIClient.swift         聚合接口客户端
+├─ AppStore.swift          状态与本地持久化
+├─ Components.swift        通用组件
+├─ HomeView.swift          首页
+├─ DiscoverView.swift      发现
+├─ SearchView.swift        搜索 / 标题搜索
+├─ DetailView.swift        详情
+├─ PlayerView.swift        播放器
+├─ ProfileView.swift       我的
+└─ SourceManagerView.swift 数据源管理
+```
 
 ## 装机步骤（自签名，免费 Apple ID 即可）
 
 ### 1. 安装 Xcode
 
-从 **App Store** 搜索安装 **Xcode**（约 12–15GB）。
-装完打开一次 Xcode，让它完成额外组件安装。
-
-然后切换命令行工具路径（终端执行一次）：
+从 **App Store** 安装 **Xcode**（约 12–15GB），打开一次完成额外组件安装，然后：
 
 ```bash
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ```
 
-### 2. 验证工程能编译（已在本机验证通过，可跳过）
+### 2. 生成 / 更新工程
+
+工程由 XcodeGen 描述，源码文件变更后建议重新生成：
 
 ```bash
-cd LibreTV-iOS
-./script/build_ios.sh sim
+# 未安装时：brew install xcodegen
+xcodegen generate
 ```
 
-本项目已在 Xcode 27.2 / iOS 27.2 SDK 下通过模拟器构建，并在 iPhone 18 Pro 模拟器中实测：
-首页正常渲染、影片海报加载、点击可进入播放页。
+本次已同步更新 `LibreTV.xcodeproj`，不重新生成也可以直接打开编译。
 
 ### 3. 打开工程并配置签名
 
@@ -41,61 +63,36 @@ cd LibreTV-iOS
 open LibreTV.xcodeproj
 ```
 
-在 Xcode 里：
+1. 选中 **LibreTV** target
+2. **Signing & Capabilities** → 勾选 **Automatically manage signing**
+3. **Team** 选择你的 Apple ID（免费 Personal Team 即可）
+4. 若 `top.lab19.tv.ios` 被占用，改成唯一的 Bundle Identifier
 
-1. 左侧选中 **LibreTV** 项目（蓝色图标）→ 中间选 **LibreTV** target
-2. 顶部标签选 **Signing & Capabilities**
-3. 勾选 **Automatically manage signing**
-4. **Team** 下拉框选你的 Apple ID
-   - 如果列表里没有，点下拉里的 **Add an Account…**，用你的 Apple ID 登录
-   - 免费账号（Personal Team）也可以，无需付费
-5. 如果 **Bundle Identifier** `top.lab19.tv.ios` 提示被占用，改成一个唯一的，
-   例如 `top.lab19.tv.ios.你的名字`
+### 4. 连接 iPhone 运行
 
-### 4. 连接 iPhone 并运行
+1. 数据线连接 iPhone，手机上点「信任此电脑」
+2. Xcode 顶部选择你的 iPhone
+3. 点 **▶ Run**（Cmd+R）
 
-1. 用数据线把 iPhone 连到 Mac，手机上点「信任此电脑」
-2. Xcode 顶部设备栏选中你的 iPhone（不是模拟器）
-3. 点左上角的 **▶ Run**（或按 `Cmd+R`）
-4. 第一次会在手机上安装 App，等待编译完成
+### 5. 信任开发者证书
 
-### 5. 在手机上信任开发者证书
-
-装好后点开 App 会提示「不受信任的开发者」：
-
-1. iPhone **设置 → 通用 → VPN 与设备管理**
-2. 找到你的 Apple ID 对应的描述文件，点 **信任**
-3. 回到桌面打开 LibreTV 即可
+iPhone **设置 → 通用 → VPN 与设备管理** → 选中你的 Apple ID 描述文件 → **信任**。
 
 ### 6. 免费证书续期
 
-免费 Apple ID 的签名有效期是 **7 天**。过期后 App 会闪退，
-只需把手机连回 Mac，在 Xcode 里再点一次 **▶ Run** 重新签名安装即可，
-数据不会丢。
+免费证书 7 天有效，过期后连回 Mac 再 Run 一次即可，本机数据不丢。
 
-## 想改加载的网址？
+## 数据源说明
 
-编辑 [LibreTV/ContentView.swift](LibreTV/ContentView.swift) 里的 `url` 常量，
-重新 Run 即可。
-
-## 想换图标？
-
-替换 `LibreTV/Assets.xcassets/AppIcon.appiconset/icon-1024.png`
-（必须是 1024×1024、无透明通道的 PNG），然后重新构建。
+- 默认数据源写在 `SourceConfig.bundled`（Models.swift），首次安装自动写入。
+- 搜索与详情统一请求聚合接口，数据源列表由 App 本地维护。
+- 自定义源需为标准 AppleCMS `api.php/provide/vod` 接口。
+- 入口：我的 → 数据源管理。
 
 ## 常见问题
 
-- **"xcode-select: error: tool 'xcodebuild' requires Xcode"**
-  → 只装了命令行工具没装 Xcode，请先装完整 Xcode（见步骤 1）。
-- **Run 时提示签名失败 / "No accounts"**
-  → 没在 Xcode 登录 Apple ID，Signing & Capabilities 里 Add an Account。
-- **手机上点不开，提示未受信任** → 见步骤 5。
-- **7 天后闪退** → 免费证书过期，连电脑重新 Run 一次。
-- **打开后全黑屏**
-  → 先看屏幕中央有没有「正在加载…」转圈：
-  - 有转圈：说明 App 正常，只是站点首次加载慢（约 20–30 秒，海外服务器），耐心等；超过 30 秒会弹出错误码和「重试」按钮。
-  - 完全没有转圈，且画面一闪就退回桌面：App 启动即崩溃，请用 Xcode 的 `Window → Devices and Simulators → 选中手机 → Open Console` 看崩溃日志。
-- **加载失败了怎么看原因**
-  → 错误页会直接显示 `NSURLError` 错误码，
-  `-1009` 是手机没网/被墙，`-1202` 是证书不受信任，`-1001` 是超时。
-
+- **编译报签名错误 / No accounts**：未登录 Apple ID，见步骤 3。
+- **提示未受信任**：见步骤 5。
+- **搜索很慢或部分无结果**：不同源站响应速度差异较大，可关闭慢源后重试。
+- **详情页没有播放地址**：该源未收录，切换到其他线路即可。
+- **播放黑屏**：多数是源站 m3u8 失效，换线路或换片源。

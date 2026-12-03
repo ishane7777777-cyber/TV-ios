@@ -1,0 +1,251 @@
+import Foundation
+
+// MARK: - 数据源
+
+struct SourceConfig: Identifiable, Codable, Hashable {
+    var key: String
+    var name: String
+    var url: String
+    var detail: String?
+    var enabled: Bool
+    var isBuiltIn: Bool
+
+    var id: String { key }
+
+    init(key: String, name: String, url: String, detail: String? = nil,
+         enabled: Bool = true, isBuiltIn: Bool = true) {
+        self.key = key
+        self.name = name
+        self.url = url
+        self.detail = detail
+        self.enabled = enabled
+        self.isBuiltIn = isBuiltIn
+    }
+
+    var apiBody: [String: Any] {
+        var body: [String: Any] = ["key": key, "name": name, "url": url]
+        if let detail = detail, !detail.isEmpty { body["detail"] = detail }
+        return body
+    }
+
+    static let bundled: [SourceConfig] = [
+        SourceConfig(key: "lz", name: "量子资源", url: "https://cj.lzcaiji.com/api.php/provide/vod", detail: "https://cj.lzcaiji.com"),
+        SourceConfig(key: "ff", name: "非凡资源", url: "https://api.ffzyapi.com/api.php/provide/vod", detail: "https://api.ffzyapi.com"),
+        SourceConfig(key: "mt", name: "茅台资源", url: "https://caiji.maotaizy.cc/api.php/provide/vod", detail: "https://mtzy.me"),
+        SourceConfig(key: "ik", name: "iKun资源", url: "https://ikunzyapi.com/api.php/provide/vod", detail: "https://ikunzy.com"),
+        SourceConfig(key: "iq", name: "爱奇艺", url: "https://iqiyizyapi.com/api.php/provide/vod", detail: "https://iqiyizyapi.com"),
+        SourceConfig(key: "dytt", name: "电影天堂", url: "http://caiji.dyttzyapi.com/api.php/provide/vod", detail: "http://caiji.dyttzyapi.com"),
+        SourceConfig(key: "md", name: "魔都资源", url: "https://www.mdzyapi.com/api.php/provide/vod", detail: "https://www.mdzyapi.com"),
+        SourceConfig(key: "my", name: "猫眼资源", url: "https://api.maoyanapi.top/api.php/provide/vod", detail: "https://www.maoyanzy.com"),
+        SourceConfig(key: "js", name: "极速资源", url: "https://jszyapi.com/api.php/provide/vod", detail: "https://jszyapi.com")
+    ]
+}
+
+// MARK: - 搜索
+
+struct SearchItem: Identifiable, Codable, Hashable {
+    var sourceKey: String
+    var sourceName: String
+    var vodId: String
+    var name: String
+    var pic: String?
+    var typeName: String?
+    var year: String?
+    var area: String?
+    var remarks: String?
+    var sourceUrl: String?
+
+    var id: String { "\(sourceKey)-\(vodId)" }
+
+    var metaLine: String {
+        [year, area, typeName].compactMap { value -> String? in
+            guard let value = value, !value.isEmpty else { return nil }
+            return value
+        }.joined(separator: " · ")
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case sourceKey, sourceName, vodId, name, pic, typeName, year, area, remarks, sourceUrl
+    }
+
+    init(sourceKey: String, sourceName: String, vodId: String, name: String,
+         pic: String? = nil, typeName: String? = nil, year: String? = nil,
+         area: String? = nil, remarks: String? = nil, sourceUrl: String? = nil) {
+        self.sourceKey = sourceKey
+        self.sourceName = sourceName
+        self.vodId = vodId
+        self.name = name
+        self.pic = pic
+        self.typeName = typeName
+        self.year = year
+        self.area = area
+        self.remarks = remarks
+        self.sourceUrl = sourceUrl
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        sourceKey = c.flexibleString(.sourceKey) ?? ""
+        sourceName = c.flexibleString(.sourceName) ?? "未知源"
+        vodId = c.flexibleString(.vodId) ?? c.flexibleString(.sourceKey) ?? ""
+        name = c.flexibleString(.name) ?? "未命名"
+        pic = c.flexibleString(.pic)
+        typeName = c.flexibleString(.typeName)
+        year = c.flexibleString(.year)
+        area = c.flexibleString(.area)
+        remarks = c.flexibleString(.remarks)
+        sourceUrl = c.flexibleString(.sourceUrl)
+    }
+}
+
+struct SearchGroup: Identifiable {
+    let name: String
+    var items: [SearchItem]
+
+    var id: String { name }
+
+    var first: SearchItem { items[0] }
+
+    var sourcesLabel: String {
+        if items.count > 1 { return "\(items.count) 个源" }
+        return items[0].sourceName
+    }
+}
+
+// MARK: - 详情
+
+struct Episode: Identifiable, Hashable {
+    let index: Int
+    let url: String
+    var id: Int { index }
+    var title: String { "第\(index + 1)集" }
+}
+
+struct VideoDetail: Codable {
+    var episodes: [String]
+    var videoInfo: VideoInfo
+
+    enum CodingKeys: String, CodingKey {
+        case episodes, videoInfo
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        episodes = (try? c.decode([String].self, forKey: .episodes)) ?? []
+        videoInfo = (try? c.decode(VideoInfo.self, forKey: .videoInfo)) ?? VideoInfo()
+    }
+
+    var episodeList: [Episode] {
+        episodes.enumerated().compactMap { index, url in
+            let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return nil }
+            return Episode(index: index, url: trimmed)
+        }
+    }
+}
+
+struct VideoInfo: Codable {
+    var title: String?
+    var cover: String?
+    var desc: String?
+    var typeName: String?
+    var year: String?
+    var area: String?
+    var director: String?
+    var actor: String?
+    var remarks: String?
+    var sourceKey: String?
+    var sourceName: String?
+    var sourceUrl: String?
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case title, cover, desc, typeName, year, area, director, actor, remarks, sourceKey, sourceName, sourceUrl
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = c.flexibleString(.title)
+        cover = c.flexibleString(.cover)
+        desc = c.flexibleString(.desc)
+        typeName = c.flexibleString(.typeName)
+        year = c.flexibleString(.year)
+        area = c.flexibleString(.area)
+        director = c.flexibleString(.director)
+        actor = c.flexibleString(.actor)
+        remarks = c.flexibleString(.remarks)
+        sourceKey = c.flexibleString(.sourceKey)
+        sourceName = c.flexibleString(.sourceName)
+        sourceUrl = c.flexibleString(.sourceUrl)
+    }
+
+    var cleanDesc: String {
+        guard let desc = desc else { return "" }
+        var text = desc
+        text = text.replacingOccurrences(of: "<br />", with: "\n")
+        text = text.replacingOccurrences(of: "<br/>", with: "\n")
+        text = text.replacingOccurrences(of: "<br>", with: "\n")
+        text = text.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: "&nbsp;", with: " ")
+        text = text.replacingOccurrences(of: "&amp;", with: "&")
+        text = text.replacingOccurrences(of: "&quot;", with: "\"")
+        text = text.replacingOccurrences(of: "&#39;", with: "'")
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// MARK: - 豆瓣推荐
+
+struct DoubanItem: Identifiable, Codable, Hashable {
+    var id: String
+    var title: String
+    var cover: String
+    var rating: String
+    var isTv: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, cover, rating, isTv
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.flexibleString(.id) ?? UUID().uuidString
+        title = c.flexibleString(.title) ?? "未命名"
+        cover = c.flexibleString(.cover) ?? ""
+        rating = c.flexibleString(.rating) ?? ""
+        isTv = (try? c.decode(Bool.self, forKey: .isTv)) ?? false
+    }
+}
+
+// MARK: - 历史记录
+
+struct HistoryEntry: Identifiable, Codable, Hashable {
+    var item: SearchItem
+    var episodeIndex: Int
+    var progress: Double
+    var duration: Double
+    var updatedAt: Date
+
+    var id: String { item.id }
+
+    var progressRatio: Double {
+        guard duration > 0 else { return 0 }
+        return min(max(progress / duration, 0), 1)
+    }
+
+    var episodeLabel: String {
+        "第 \(episodeIndex + 1) 集"
+    }
+}
+
+// MARK: - 解码辅助
+
+extension KeyedDecodingContainer {
+    func flexibleString(_ key: Key) -> String? {
+        if let value = try? decode(String.self, forKey: key) { return value }
+        if let value = try? decode(Int.self, forKey: key) { return String(value) }
+        if let value = try? decode(Double.self, forKey: key) { return String(value) }
+        return nil
+    }
+}

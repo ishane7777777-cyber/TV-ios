@@ -8,9 +8,20 @@
 
 /* Begin PBXBuildFile section */
 		87E452B7732AD704F625BAC0 /* LibreTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16ECC4640CF6A0E860166516 /* LibreTVApp.swift */; };
-		92E99D956151FDC75F89D872 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A9FC8AFFC98992A72AEBAC3 /* WebView.swift */; };
 		9CCBB9AB16CE7D156EC7A00B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29F116D616415FFFDA3E4845 /* ContentView.swift */; };
 		9FE27D0B07B4BA53A0DD0B75 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0DE30FE98FA6B0400B4D7C8E /* Assets.xcassets */; };
+		A10000000000000000000001 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* APIClient.swift */; };
+		A20000000000000000000002 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002 /* AppStore.swift */; };
+		A30000000000000000000003 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000003 /* Components.swift */; };
+		A40000000000000000000004 /* DetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000004 /* DetailView.swift */; };
+		A50000000000000000000005 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000005 /* DiscoverView.swift */; };
+		A60000000000000000000006 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000006 /* HomeView.swift */; };
+		A70000000000000000000007 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F70000000000000000000007 /* Models.swift */; };
+		A80000000000000000000008 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80000000000000000000008 /* PlayerView.swift */; };
+		A90000000000000000000009 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90000000000000000000009 /* ProfileView.swift */; };
+		AA000000000000000000000A /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000A /* SearchView.swift */; };
+		AB000000000000000000000B /* SourceManagerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB000000000000000000000B /* SourceManagerView.swift */; };
+		AC000000000000000000000C /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC000000000000000000000C /* Theme.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,7 +30,18 @@
 		29F116D616415FFFDA3E4845 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		2E0ABABA721BDF136339BE56 /* LibreTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LibreTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		42AFD2F087FE34B7B636D091 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		4A9FC8AFFC98992A72AEBAC3 /* WebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebView.swift; sourceTree = "<group>"; };
+		F10000000000000000000001 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		F20000000000000000000002 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
+		F30000000000000000000003 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		F40000000000000000000004 /* DetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailView.swift; sourceTree = "<group>"; };
+		F50000000000000000000005 /* DiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverView.swift; sourceTree = "<group>"; };
+		F60000000000000000000006 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		F70000000000000000000007 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		F80000000000000000000008 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
+		F90000000000000000000009 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		FA000000000000000000000A /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		FB000000000000000000000B /* SourceManagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceManagerView.swift; sourceTree = "<group>"; };
+		FC000000000000000000000C /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -34,11 +56,22 @@
 		1604FABB12A24F50B8CFC267 /* LibreTV */ = {
 			isa = PBXGroup;
 			children = (
+				F10000000000000000000001 /* APIClient.swift */,
+				F20000000000000000000002 /* AppStore.swift */,
 				0DE30FE98FA6B0400B4D7C8E /* Assets.xcassets */,
+				F30000000000000000000003 /* Components.swift */,
 				29F116D616415FFFDA3E4845 /* ContentView.swift */,
+				F40000000000000000000004 /* DetailView.swift */,
+				F50000000000000000000005 /* DiscoverView.swift */,
+				F60000000000000000000006 /* HomeView.swift */,
 				42AFD2F087FE34B7B636D091 /* Info.plist */,
 				16ECC4640CF6A0E860166516 /* LibreTVApp.swift */,
-				4A9FC8AFFC98992A72AEBAC3 /* WebView.swift */,
+				F70000000000000000000007 /* Models.swift */,
+				F80000000000000000000008 /* PlayerView.swift */,
+				F90000000000000000000009 /* ProfileView.swift */,
+				FA000000000000000000000A /* SearchView.swift */,
+				FB000000000000000000000B /* SourceManagerView.swift */,
+				FC000000000000000000000C /* Theme.swift */,
 			);
 			path = LibreTV;
 			sourceTree = "<group>";
@@ -123,7 +156,18 @@
 			files = (
 				9CCBB9AB16CE7D156EC7A00B /* ContentView.swift in Sources */,
 				87E452B7732AD704F625BAC0 /* LibreTVApp.swift in Sources */,
-				92E99D956151FDC75F89D872 /* WebView.swift in Sources */,
+				A10000000000000000000001 /* APIClient.swift in Sources */,
+				A20000000000000000000002 /* AppStore.swift in Sources */,
+				A30000000000000000000003 /* Components.swift in Sources */,
+				A40000000000000000000004 /* DetailView.swift in Sources */,
+				A50000000000000000000005 /* DiscoverView.swift in Sources */,
+				A60000000000000000000006 /* HomeView.swift in Sources */,
+				A70000000000000000000007 /* Models.swift in Sources */,
+				A80000000000000000000008 /* PlayerView.swift in Sources */,
+				A90000000000000000000009 /* ProfileView.swift in Sources */,
+				AA000000000000000000000A /* SearchView.swift in Sources */,
+				AB000000000000000000000B /* SourceManagerView.swift in Sources */,
+				AC000000000000000000000C /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

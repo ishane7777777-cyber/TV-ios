@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LibreTV Native · iOS 视觉稿 v1</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#04060a; --panel:#0a0e15; --card:#121821; --card2:#161e2a;
+    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
+    --text:#f2f5f9; --sub:#8b95a7; --sub2:#5f6b7e;
+    --cyan:#22d3ee; --violet:#8b5cf6; --pink:#ec4899; --red:#ff3b5c;
+    --grad:linear-gradient(135deg,#22d3ee 0%,#7c6cf6 48%,#ec4899 100%);
+    --grad-soft:linear-gradient(135deg,rgba(34,211,238,.16),rgba(236,72,153,.16));
+    --r:22px;
+  }
+  html{background:var(--bg)}
+  body{
+    background:
+      radial-gradient(900px 600px at 12% -5%,rgba(34,211,238,.10),transparent 60%),
+      radial-gradient(900px 700px at 92% 4%,rgba(236,72,153,.10),transparent 60%),
+      radial-gradient(1000px 800px at 50% 100%,rgba(124,108,246,.08),transparent 65%),
+      var(--bg);
+    color:var(--text);
+    font-family:"SF Pro Display","SF Pro Text","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;z-index:0;
+    background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 20%,#000 20%,transparent 75%);
+  }
+  .wrap{position:relative;z-index:1;max-width:1620px;margin:0 auto;padding:72px 76px 110px 76px}
+
+  /* ---------- 页面头部 ---------- */
+  .eyebrow{display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:.34em;color:var(--sub);text-transform:uppercase;font-weight:600}
+  .eyebrow i{width:26px;height:2px;background:var(--grad);border-radius:2px}
+  h1{font-size:58px;line-height:1.08;letter-spacing:-.02em;margin:22px 0 18px;font-weight:800}
+  h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{max-width:760px;font-size:16px;line-height:1.85;color:var(--sub)}
+  .lede b{color:#dfe6f2;font-weight:600}
+  .tagline{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+  .tagline span{border:1px solid var(--line2);background:rgba(255,255,255,.03);padding:8px 15px;border-radius:999px;font-size:12px;color:#c9d3e2;letter-spacing:.04em}
+  .tagline span.hot{border-color:transparent;background:var(--grad-soft);color:#f0f4ff}
+
+  .band{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:88px 0 34px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+  .band .t{display:flex;align-items:baseline;gap:16px}
+  .band .num{font-size:13px;font-weight:700;letter-spacing:.18em;color:var(--cyan)}
+  .band h2{font-size:26px;font-weight:700;letter-spacing:-.01em}
+  .band p{font-size:13px;color:var(--sub2);max-width:560px;line-height:1.7;text-align:right}
+
+  /* ---------- 手机外框 ---------- */
+  .grid{display:grid;grid-template-columns:repeat(3,390px);gap:64px 44px;justify-content:center}
+  .device{display:flex;flex-direction:column;align-items:center}
+  .phone{
+    position:relative;width:390px;height:844px;border-radius:58px;background:#0b0d11;
+    box-shadow:0 50px 100px -30px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.14),0 0 0 9px #14171d,0 0 0 10px rgba(255,255,255,.06);
+    flex:0 0 auto;
+  }
+  .screen{position:absolute;inset:9px;border-radius:49px;overflow:hidden;background:#05070b;display:flex;flex-direction:column}
+  .status{height:54px;flex:0 0 54px;display:flex;align-items:center;justify-content:space-between;padding:0 30px;font-size:14px;font-weight:600;letter-spacing:.02em;position:relative;z-index:30}
+  .status .right{display:flex;align-items:center;gap:6px;color:#fff}
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:118px;height:34px;border-radius:20px;background:#000;z-index:40;box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)}
+  .island::after{content:"";position:absolute;right:26px;top:11px;width:10px;height:10px;border-radius:50%;background:#0e1420;box-shadow:inset 0 0 3px rgba(60,120,255,.7)}
+  .home-bar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.55);z-index:50}
+
+  .cap{width:390px;margin-top:26px}
+  .cap .k{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.2em;color:var(--cyan);font-weight:700}
+  .cap h4{font-size:17px;margin:8px 0 8px;font-weight:650}
+  .cap p{font-size:12px;line-height:1.7;color:var(--sub2)}
+
+  /* ---------- 通用组件 ---------- */
+  .ic{width:20px;height:20px;display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .ic.sm{width:16px;height:16px}
+  .ic.xs{width:13px;height:13px}
+
+  .tabbar{position:absolute;left:0;right:0;bottom:0;height:82px;padding:9px 16px 26px;display:flex;justify-content:space-around;background:rgba(7,9,13,.9);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-top:1px solid rgba(255,255,255,.07);z-index:25}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:#5f6b7e;width:66px;font-weight:500}
+  .tab .ic{width:22px;height:22px;stroke-width:1.7}
+  .tab.on{color:#fff}
+  .tab.on .ic{stroke:url(#brandGrad)}
+  .tab.on .dot{width:4px;height:4px;border-radius:50%;background:var(--grad);margin-top:-1px}
+
+  .logo{width:26px;height:26px;border-radius:8px;background:#000;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);position:relative;overflow:hidden}
+  .logo span{font-size:17px;font-weight:900;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;transform:skewX(-6deg)}
+  .brand{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:750;letter-spacing:-.02em}
+  .brand small{font-size:9px;letter-spacing:.18em;color:var(--sub2);font-weight:600;margin-left:2px}
+
+  .searchbar{height:46px;border-radius:14px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:10px;padding:0 14px;color:#6d788b;font-size:13px}
+  .searchbar .go{margin-left:auto;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--grad-soft);color:#c9d7ff}
+
+  .chips{display:flex;gap:8px;overflow:hidden}
+  .chip{flex:0 0 auto;padding:8px 15px;border-radius:999px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.07);font-size:12px;color:#aeb8c8;font-weight:500}
+  .chip.on{background:var(--grad);color:#06121a;font-weight:700;border-color:transparent;box-shadow:0 6px 18px -6px rgba(34,211,238,.6)}
+
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
+  .section-head h3{font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .section-head a{font-size:11px;color:var(--sub);display:flex;align-items:center;gap:3px}
+
+  .hero{position:relative;height:218px;border-radius:22px;overflow:hidden;box-shadow:0 24px 50px -24px rgba(0,0,0,.9);flex:0 0 auto}
+  .hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,6,10,.05) 20%,rgba(4,6,10,.35) 52%,rgba(4,6,10,.94) 100%)}
+  .hero .top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;z-index:3}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:8px;font-size:10px;font-weight:700;letter-spacing:.02em;background:rgba(0,0,0,.5);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);color:#fff}
+  .badge.gold{background:rgba(0,0,0,.48);border-color:rgba(255,200,120,.5);color:#ffd08a;backdrop-filter:blur(10px)}
+  .badge.red{background:rgba(255,59,92,.9);border-color:transparent;color:#fff}
+  .badge.blue{background:rgba(34,211,238,.16);border-color:rgba(34,211,238,.45);color:#7fe9ff}
+  .hero .bottom{position:absolute;left:18px;right:18px;bottom:16px;z-index:3}
+  .kicker{font-size:10px;letter-spacing:.16em;color:#ffd08a;font-weight:700;margin-bottom:6px}
+  .hero h2{font-size:27px;line-height:1.1;letter-spacing:-.02em;font-weight:800;text-shadow:0 2px 16px rgba(0,0,0,.5)}
+  .meta{font-size:11px;color:rgba(235,242,250,.72);margin-top:6px}
+  .hero .acts{display:flex;gap:9px;margin-top:13px}
+  .btn{height:36px;padding:0 16px;border-radius:11px;display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:650;border:1px solid transparent;white-space:nowrap}
+  .btn.primary{background:var(--grad);color:#05121a;box-shadow:0 10px 24px -8px rgba(34,211,238,.55)}
+  .btn.glass{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);color:#fff;backdrop-filter:blur(12px)}
+  .dots{position:absolute;right:18px;bottom:18px;display:flex;gap:4px;z-index:4}
+  .dots i{width:4px;height:4px;border-radius:2px;background:rgba(255,255,255,.35)}
+  .dots i.on{width:14px;background:var(--grad)}
+
+  .poster{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:2/3;box-shadow:0 14px 30px -14px rgba(0,0,0,.9)}
+  .poster .rate{position:absolute;left:7px;bottom:7px;font-size:10px;font-weight:800;color:#ffe2a8;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);padding:3px 6px;border-radius:6px;z-index:3;border:1px solid rgba(255,255,255,.1)}
+  .poster .tag{position:absolute;right:6px;top:6px;font-size:8px;font-weight:800;letter-spacing:.06em;color:#fff;background:rgba(34,211,238,.85);padding:3px 5px;border-radius:5px;z-index:3}
+  .p-title{font-size:12px;font-weight:600;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p-sub{font-size:10px;color:var(--sub2);margin-top:3px}
+  .poster-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .poster-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px}
+
+  /* ---------- 海报艺术（纯 CSS，示意） ---------- */
+  .art{position:relative;overflow:hidden;background-color:#101621}
+  .art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.42));pointer-events:none}
+  .art .w{position:absolute;writing-mode:vertical-rl;font-weight:900;letter-spacing:.1em;color:rgba(255,255,255,.16);z-index:2;text-shadow:0 2px 20px rgba(0,0,0,.35)}
+  .art .sun{position:absolute;border-radius:50%;filter:blur(.5px);z-index:1}
+  .art-dune{background:linear-gradient(180deg,#f8d19a 0%,#eda06a 30%,#c2653f 55%,#6c2a22 76%,#2a1014 100%)}
+  .art-dune .sun{width:88px;height:88px;right:44px;top:46px;background:radial-gradient(circle,#fff6dd 0%,#ffd28a 55%,rgba(255,190,110,0) 72%)}
+  .art-dune::before{content:"";position:absolute;left:-20%;right:-20%;bottom:-26%;height:62%;border-radius:50% 50% 0 0;background:linear-gradient(180deg,#8e3a27,#3a1517);transform:rotate(-3deg);z-index:1}
+  .art-dune .w{right:18px;bottom:22px;font-size:30px}
+  .art-space{background:linear-gradient(180deg,#050a16 0%,#0b1730 48%,#122a4d 100%)}
+  .art-space .sun{width:120px;height:120px;left:-28px;top:-20px;background:radial-gradient(circle at 60% 60%,#5b8cff 0%,#22406f 55%,rgba(10,20,40,0) 72%)}
+  .art-space .stars{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 20% 18%,#fff,transparent),radial-gradient(1.4px 1.4px at 72% 30%,#cfe4ff,transparent),radial-gradient(1px 1px at 44% 62%,#fff,transparent),radial-gradient(1.5px 1.5px at 86% 72%,#fff,transparent),radial-gradient(1px 1px at 12% 78%,#9fc4ff,transparent);opacity:.85}
+  .art-space .w{left:14px;top:18px;font-size:26px}
+  .art-ice{background:linear-gradient(180deg,#0a2030 0%,#12455c 45%,#1d7a8c 72%,#9fe8ef 100%)}
+  .art-ice::before{content:"";position:absolute;left:50%;top:38%;width:2px;height:70%;background:linear-gradient(180deg,#d7fbff,transparent);box-shadow:0 0 24px 6px rgba(120,240,255,.55);transform:translateX(-50%)}
+  .art-ice .sun{width:150px;height:150px;left:50%;top:16%;transform:translateX(-50%);background:radial-gradient(circle,rgba(190,250,255,.85),rgba(80,200,230,0) 68%)}
+  .art-ice .w{left:14px;bottom:18px;font-size:26px}
+  .art-neon{background:linear-gradient(160deg,#0b0714 0%,#28103d 45%,#5a1450 72%,#0d1a2b 100%)}
+  .art-neon .sun{width:100px;height:100px;right:20px;top:24px;background:radial-gradient(circle,#ff7ad9 0%,rgba(255,80,190,.25) 58%,transparent 70%)}
+  .art-neon::before{content:"";position:absolute;left:-10%;right:-10%;top:58%;height:1px;background:linear-gradient(90deg,transparent,#26e6ff 30%,#ff5ac8 70%,transparent);box-shadow:0 0 18px 2px rgba(38,230,255,.6)}
+  .art-neon .w{right:12px;bottom:16px;font-size:26px}
+  .art-three{background:linear-gradient(180deg,#1a0c08 0%,#4a160e 42%,#a83a12 70%,#f7b267 100%)}
+  .art-three .sun{width:130px;height:130px;left:50%;bottom:18%;transform:translateX(-50%);background:radial-gradient(circle,rgba(255,214,150,.95),rgba(255,140,60,0) 66%)}
+  .art-three::before{content:"";position:absolute;left:8%;right:8%;bottom:0;height:46%;background:linear-gradient(180deg,transparent,rgba(20,6,4,.85))}
+  .art-three .w{left:14px;top:16px;font-size:28px}
+  .art-noir{background:linear-gradient(180deg,#1b1a18 0%,#3d2f25 46%,#7a5a3c 72%,#0d0c0b 100%)}
+  .art-noir .sun{width:90px;height:90px;right:26px;top:34px;background:radial-gradient(circle,rgba(255,220,170,.9),rgba(255,160,90,0) 68%)}
+  .art-noir .w{right:14px;bottom:18px;font-size:24px}
+  .art-flower{background:linear-gradient(160deg,#0c1614 0%,#1d3b31 45%,#7c2b3a 76%,#d9a441 100%)}
+  .art-flower .sun{width:100px;height:100px;left:24px;top:30px;background:radial-gradient(circle,rgba(255,214,140,.75),transparent 68%)}
+  .art-flower .w{right:14px;bottom:20px;font-size:26px}
+  .art-crime{background:linear-gradient(180deg,#050a12 0%,#0d2136 52%,#1b4a5a 76%,#0a1118 100%)}
+  .art-crime::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,rgba(255,255,255,.05) 14px 15px),repeating-linear-gradient(0deg,transparent 0 18px,rgba(255,255,255,.035) 18px 19px)}
+  .art-crime .sun{width:70px;height:70px;right:28px;top:30px;background:radial-gradient(circle,#ff5a5a,rgba(255,60,60,0) 68%)}
+  .art-crime .w{left:14px;bottom:18px;font-size:26px}
+  .art-anime{background:linear-gradient(180deg,#1a1038 0%,#4b2a7a 40%,#c77ac9 72%,#ffcf9e 100%)}
+  .art-anime .sun{width:96px;height:96px;right:30px;top:44px;background:radial-gradient(circle,#fff3cf,rgba(255,210,150,0) 68%)}
+  .art-anime .w{left:14px;bottom:18px;font-size:26px}
+  .art-live{background:linear-gradient(150deg,#081624 0%,#0f3950 45%,#166d7a 72%,#0a1a24 100%)}
+  .art-live::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 50% 42%,rgba(88,220,255,.22),transparent 70%)}
+  .art-live .w{left:14px;bottom:16px;font-size:24px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/><stop offset=".52" stop-color="#7c6cf6"/><stop offset="1" stop-color="#ec4899"/>
+    </linearGradient>
+  </defs>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.6 10.7 12 3.6l8.4 7.1"/><path d="M5.6 9.5V20h12.8V9.5"/><path d="M9.7 20v-5.5h4.6V20"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="m15.6 8.4-2.3 4.9-4.9 2.3 2.3-4.9 4.9-2.3Z"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="6.4" width="18" height="12.4" rx="2.4"/><path d="m8.6 2.8 3.4 3.6 3.4-3.6"/><path d="M8 21.2h8"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.8"/><path d="M4.8 20c.7-3.7 3.6-5.7 7.2-5.7s6.5 2 7.2 5.7"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.4 4.4"/></symbol>
+  <symbol id="i-cast" viewBox="0 0 24 24"><path d="M3 6.5V4.8h18v14.4H12"/><path d="M3 20a6 6 0 0 1 6-6"/><path d="M3 16.4a2.4 2.4 0 0 1 2.4 2.4"/><circle cx="3.4" cy="20.4" r=".6" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.2 5.4 19 12 8.2 18.6V5.4Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.8"/><path d="m7.8 7.8 4.2-4 4.2 4"/><path d="M5 13.5V20h14v-6.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.4S3.8 15.5 3.8 9.6a4.4 4.4 0 0 1 8.2-2 4.4 4.4 0 0 1 8.2 2c0 5.9-8.2 10.8-8.2 10.8Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.8v11"/><path d="m7.8 10.6 4.2 4.2 4.2-4.2"/><path d="M4.8 20h14.4"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.4" height="6.4" rx="1.4"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.4"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.4"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.4"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.1 2.1-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V20.3h-3v-.1a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06-2.1-2.1.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3v-3h.04A1.7 1.7 0 0 0 4.6 9.94a1.7 1.7 0 0 0-.34-1.87l-.06-.06 2.1-2.1.06.06a1.7 1.7 0 0 0 1.87.34A1.7 1.7 0 0 0 9.26 4.75V4.7h3v.05a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06 2.1 2.1-.06.06a1.7 1.7 0 0 0-.34 1.87 1.7 1.7 0 0 0 1.56 1.03H21v3h-.04A1.7 1.7 0 0 0 19.4 15Z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.6" y="5" width="16.8" height="15.4" rx="2.4"/><path d="M3.6 9.4h16.8M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 6.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.4 2"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4.5 9.5h3.2L12 6v12l-4.3-3.5H4.5v-5Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a7.8 7.8 0 0 1 0 11"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 5.5 15 12l-9 6.5v-13Z" fill="currentColor" stroke="none"/><path d="M18.5 5v14"/></symbol>
+  <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4.5 17.5a8.5 8.5 0 1 1 15 0"/><path d="m12 13.5 3.6-3.6"/><circle cx="12" cy="14" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-hd" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2"/><path d="M7 10v4M7 12h2.4M9.4 10v4M14 10v4h1.3a2 2 0 0 0 0-4H14Z"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 24 14"><rect x="0" y="9" width="3" height="5" rx="1" fill="currentColor" stroke="none"/><rect x="5" y="6.5" width="3" height="7.5" rx="1" fill="currentColor" stroke="none"/><rect x="10" y="4" width="3" height="10" rx="1" fill="currentColor" stroke="none"/><rect x="15" y="1.5" width="3" height="12.5" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 18"><path d="M2.5 5.5a14 14 0 0 1 19 0M5.8 9a9.4 9.4 0 0 1 12.4 0M9 12.4a4.8 4.8 0 0 1 6 0"/><circle cx="12" cy="15.8" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 28 14"><rect x="1" y="2" width="22" height="10" rx="3" stroke="rgba(255,255,255,.5)"/><rect x="3" y="4" width="17" height="6" rx="1.6" fill="currentColor" stroke="none"/><path d="M25 5.5v3" stroke="rgba(255,255,255,.5)"/></symbol>
+</svg>
+<div class="wrap">
+  <header>
+    <div class="eyebrow"><i></i> LibreTV · iOS Native Redesign</div>
+    <h1>不是网页壳，<br>是<em>真正的原生影厅</em></h1>
+    <p class="lede">第一版把网站塞进了 WKWebView，能用，但不像 App。这一版用 <b>SwiftUI</b> 重做信息架构与交互，用 <b>AVPlayer</b> 承担播放，保留 LibreTV 的聚合搜索、多源换源、直播与进度同步。先出视觉稿，确认方向后再动代码。</p>
+    <div class="tagline">
+      <span class="hot">视觉确认稿 v1</span><span>深色影院风</span><span>品牌渐变</span><span>手势优先</span><span>无 WebView</span><span>iPhone 15 Pro · 390 × 844</span>
+    </div>
+  </header>
+
+  <div class="band">
+    <div class="t"><span class="num">01</span><h2>找片：首页、发现、搜索</h2></div>
+    <p>首屏先给内容，再给搜索。海报与标题是视觉主角，品牌渐变只出现在关键动作和选中态。</p>
+  </div>
+  <div class="grid">
+    <div class="device">
+      <div class="phone"><div class="screen">
+        <div class="island"></div>
+        <div class="status"><span>9:41</span><div class="right">
+          <svg class="ic" style="width:17px;height:12px" viewBox="0 0 24 14"><use href="#i-signal"/></svg>
+          <svg class="ic" style="width:16px;height:12px" viewBox="0 0 24 18"><use href="#i-wifi"/></svg>
+          <svg class="ic" style="width:26px;height:13px" viewBox="0 0 28 14"><use href="#i-battery"/></svg>
+        </div></div>
+        <div style="flex:1;overflow:hidden;padding:0 18px 96px">
+          <div style="display:flex;align-items:center;justify-content:space-between;height:40px">
+            <div class="brand"><span class="logo"><span>L</span></span>LibreTV<small>NATIVE</small></div>
+            <div style="display:flex;align-items:center;gap:14px;color:#9aa5b8">
+              <svg class="ic" viewBox="0 0 24 24"><use href="#i-cast"/></svg>
+              <div style="width:30px;height:30px;border-radius:50%;background:var(--grad);padding:1.5px">
+                <div style="width:100%;height:100%;border-radius:50%;background:#0b0f16;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff">阿</div>
+              </div>
+            </div>
+          </div>
+          <div class="searchbar" style="margin-top:5px">
+            <svg class="ic sm" viewBox="0 0 24 24"><use href="#i-search"/></svg>
+            <span style="flex:1">搜索电影、剧集、演员</span>
+            <span class="go"><svg class="ic xs" viewBox="0 0 24 24"><use href="#i-search"/></svg></span>
+          </div>
+          <div class="hero art art-dune" style="margin-top:14px;height:184px">
+            <div class="sun"></div><div class="w" style="font-size:62px;right:18px;bottom:58px;opacity:.12">沙</div>
+            <div class="shade"></div>
+            <div class="top"><span class="badge gold">豆瓣 8.7</span><span class="badge">4K HDR · 杜比</span></div>
+            <div class="bottom">
+              <div class="kicker">本周热映 · 独家 4K</div>
+              <h2>沙丘：第二部</h2>
+              <div class="meta">2024 · 美国 · 科幻 / 冒险 · 166 分钟</div>
+              <div class="acts">
+                <span class="btn primary"><svg class="ic xs" viewBox="0 0 24 24"><use href="#i-play"/></svg>立即播放</span>
+                <span class="btn glass"><svg class="ic xs" viewBox="0 0 24 24"><use href="#i-plus"/></svg>追剧</span>
+              </div>
+            </div>
+            <div class="dots"><i class="on"></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="chips" style="margin-top:10px">
+            <span class="chip on">电影</span><span class="chip">剧集</span><span class="chip">综艺</span><span class="chip">动漫</span><span class="chip">纪录片</span><span class="chip">直播</span>
+          </div>
+          <div class="section-head" style="margin-top:14px">
+            <h3>正在热播</h3><a>全部 <svg class="ic xs" viewBox="0 0 24 24"><use href="#i-chev"/></svg></a>
+          </div>
+          <div class="poster-row">
+            <div>
+              <div class="poster art art-space"><div class="sun"></div><div class="stars"></div><div class="w" style="font-size:34px;left:8px;top:10px">星</div><span class="rate">8.9</span></div>
+              <div class="p-title">星际穿越</div><div class="p-sub">科幻 · 2014</div>
+            </div>
+            <div>
+              <div class="poster art art-ice"><div class="sun"></div><div class="w" style="font-size:32px;left:8px;bottom:10px">流</div><span class="tag">4K</span><span class="rate">8.2</span></div>
+              <div class="p-title">流浪地球 3</div><div class="p-sub">科幻 · 2027</div>
+            </div>
+            <div>
+              <div class="poster art art-three"><div class="sun"></div><div class="w" style="font-size:32px;left:8px;top:8px">三</div><span class="rate">8.9</span></div>
+              <div class="p-title">三体</div><div class="p-sub">剧集 · 2023</div>
+            </div>
+            <div>
+              <div class="poster art art-flower"><div class="sun"></div><div class="w" style="font-size:32px;right:8px;bottom:10px">繁</div><span class="rate">8.5</span></div>
+              <div class="p-title">繁花</div><div class="p-sub">剧集 · 2023</div>
+            </div>
+          </div>
+          <div class="section-head" style="margin-top:12px">
+            <h3>继续观看</h3><a>观看记录 <svg class="ic xs" viewBox="0 0 24 24"><use href="#i-chev"/></svg></a>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="art art-neon" style="height:82px;border-radius:12px">
+              <div class="sun" style="width:50px;height:50px"></div>
+              <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.85))"></div>
+              <div style="position:absolute;left:9px;right:9px;bottom:9px">
+                <div style="font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">银翼杀手 2049</div>
+                <div style="margin-top:5px;height:2.5px;border-radius:2px;background:rgba(255,255,255,.18)"><div style="width:62%;height:100%;border-radius:2px;background:var(--grad)"></div></div>
+              </div>
+            </div>
+            <div class="art art-crime" style="height:82px;border-radius:12px">
+              <div class="sun" style="width:40px;height:40px;top:16px"></div>
+              <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.85))"></div>
+              <div style="position:absolute;left:9px;right:9px;bottom:9px">
+                <div style="font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">狂飙 · 第 12 集</div>
+                <div style="margin-top:5px;height:2.5px;border-radius:2px;background:rgba(255,255,255,.18)"><div style="width:34%;height:100%;border-radius:2px;background:var(--grad)"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div class="tab on"><svg class="ic" viewBox="0 0 24 24"><use href="#i-home"/></svg>首页<span class="dot"></span></div>
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-compass"/></svg>发现</div>
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-tv"/></svg>直播</div>
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg>我的</div>
+        </div>
+        <div class="home-bar"></div>
+      </div></div>
+      <div class="cap">
+        <div class="k">01 · HOME</div>
+        <h4>首页：先内容，后搜索</h4>
+        <p>只保留一个主推 Hero，下面用横滑海报和「继续观看」承接回访；底部四个 Tab 固定，不把直播藏进二级页。</p>
+      </div>
+    </div>
+    <div class="device">
+      <div class="phone"><div class="screen">
+        <div class="island"></div>
+        <div class="status"><span>9:41</span><div class="right">
+          <svg class="ic" style="width:17px;height:12px" viewBox="0 0 24 14"><use href="#i-signal"/></svg>
+          <svg class="ic" style="width:16px;height:12px" viewBox="0 0 24 18"><use href="#i-wifi"/></svg>
+          <svg class="ic" style="width:26px;height:13px" viewBox="0 0 28 14"><use href="#i-battery"/></svg>
+        </div></div>
+        <div style="flex:1;overflow:hidden;padding:0 18px 96px">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;padding:6px 0 12px">
+            <div>
+              <div style="font-size:31px;font-weight:800;letter-spacing:-.02em">发现</div>
+              <div style="font-size:11px;color:var(--sub2);margin-top:5px">找到今晚想看的那一部</div>
+            </div>
+            <div style="display:flex;gap:9px;color:#9aa5b8">
+              <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid var(--line);display:grid;place-items:center"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-search"/></svg></div>
+              <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid var(--line);display:grid;place-items:center"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-filter"/></svg></div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:18px;padding:0 2px 12px;border-bottom:1px solid var(--line)">
+            <div style="font-size:14px;font-weight:700;color:#fff;position:relative;padding-bottom:10px">电影<span style="position:absolute;left:0;right:0;bottom:-1px;height:2.5px;border-radius:2px;background:var(--grad)"></span></div>
+            <div style="font-size:14px;color:var(--sub);padding-bottom:10px">剧集</div>
+            <div style="font-size:14px;color:var(--sub);padding-bottom:10px">综艺</div>
+            <div style="font-size:14px;color:var(--sub);padding-bottom:10px">动漫</div>
+            <div style="font-size:14px;color:var(--sub);padding-bottom:10px">纪录片</div>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:13px;overflow:hidden">
+            <span class="chip" style="display:flex;align-items:center;gap:5px">地区·全部 <svg class="ic xs" viewBox="0 0 24 24" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></span>
+            <span class="chip" style="display:flex;align-items:center;gap:5px">年份·2024 <svg class="ic xs" viewBox="0 0 24 24" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></span>
+            <span class="chip" style="display:flex;align-items:center;gap:5px">排序·热度 <svg class="ic xs" viewBox="0 0 24 24" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></span>
+          </div>
+          <div class="chips" style="margin-top:9px">
+            <span class="chip on" style="padding:6px 12px;font-size:11px">全部</span>
+            <span class="chip" style="padding:6px 12px;font-size:11px">科幻</span>
+            <span class="chip" style="padding:6px 12px;font-size:11px">动作</span>
+            <span class="chip" style="padding:6px 12px;font-size:11px">悬疑</span>
+            <span class="chip" style="padding:6px 12px;font-size:11px">爱情</span>
+            <span class="chip" style="padding:6px 12px;font-size:11px">喜剧</span>
+          </div>
+
+          <div class="section-head" style="margin-top:16px">
+            <h3 style="font-size:14px">科幻电影 <span style="font-size:10px;color:var(--sub2);font-weight:400;margin-left:5px">共 128 部</span></h3>
+            <a style="font-size:10px"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-grid"/></svg></a>
+          </div>
+          <div class="poster-grid">
+            <div>
+              <div class="poster art art-dune"><div class="sun" style="width:52px;height:52px;right:18px;top:26px"></div><div class="w" style="font-size:38px;right:10px;bottom:18px">沙</div><span class="rate">8.7</span><span class="tag">4K</span></div>
+              <div class="p-title">沙丘：第二部</div><div class="p-sub">2024 · 美国</div>
+            </div>
+            <div>
+              <div class="poster art art-space"><div class="sun"></div><div class="stars"></div><div class="w" style="font-size:36px;left:10px;top:12px">星</div><span class="rate">9.4</span></div>
+              <div class="p-title">星际穿越</div><div class="p-sub">2014 · 美国</div>
+            </div>
+            <div>
+              <div class="poster art art-ice"><div class="sun"></div><div class="w" style="font-size:36px;left:10px;bottom:14px">流</div><span class="rate">8.2</span><span class="tag">HDR</span></div>
+              <div class="p-title">流浪地球 3</div><div class="p-sub">2027 · 中国</div>
+            </div>
+            <div>
+              <div class="poster art art-neon"><div class="sun" style="width:54px;height:54px;right:14px;top:18px"></div><div class="w" style="font-size:36px;right:10px;bottom:14px">银</div><span class="rate">8.3</span></div>
+              <div class="p-title">银翼杀手 2049</div><div class="p-sub">2017 · 美国</div>
+            </div>
+            <div>
+              <div class="poster art art-noir"><div class="sun" style="width:48px;height:48px;right:16px;top:20px"></div><div class="w" style="font-size:36px;right:10px;bottom:14px">奥</div><span class="rate">9.0</span></div>
+              <div class="p-title">奥本海默</div><div class="p-sub">2023 · 美国</div>
+            </div>
+            <div>
+              <div class="poster art art-three"><div class="sun" style="width:70px;height:70px"></div><div class="w" style="font-size:36px;left:10px;top:10px">三</div><span class="rate">8.9</span></div>
+              <div class="p-title">三体</div><div class="p-sub">2023 · 中国</div>
+            </div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-home"/></svg>首页</div>
+          <div class="tab on"><svg class="ic" viewBox="0 0 24 24"><use href="#i-compass"/></svg>发现<span class="dot"></span></div>
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-tv"/></svg>直播</div>
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg>我的</div>
+        </div>
+        <div class="home-bar"></div>
+      </div></div>
+      <div class="cap">
+        <div class="k">02 · DISCOVER</div>
+        <h4>发现：三级筛选，不跳页</h4>
+        <p>类型、地区/年份/排序、题材在同屏完成，结果网格紧跟筛选条件，改条件即时刷新，避免来回返回。</p>
+      </div>
+    </div>
+    <div class="device">
+      <div class="phone"><div class="screen">
+        <div class="island"></div>
+        <div class="status"><span>9:41</span><div class="right">
+          <svg class="ic" style="width:17px;height:12px" viewBox="0 0 24 14"><use href="#i-signal"/></svg>
+          <svg class="ic" style="width:16px;height:12px" viewBox="0 0 24 18"><use href="#i-wifi"/></svg>
+          <svg class="ic" style="width:26px;height:13px" viewBox="0 0 28 14"><use href="#i-battery"/></svg>
+        </div></div>
+        <div style="flex:1;overflow:hidden;padding:4px 18px 30px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <svg class="ic" viewBox="0 0 24 24" style="color:#cbd5e3"><use href="#i-back"/></svg>
+            <div class="searchbar" style="flex:1;height:42px;border-color:rgba(34,211,238,.35);background:rgba(34,211,238,.06)">
+              <svg class="ic sm" viewBox="0 0 24 24" style="color:#7fe9ff"><use href="#i-search"/></svg>
+              <span style="color:#fff;font-size:14px;font-weight:600">沙丘</span>
+              <span style="margin-left:auto;color:#6d788b"><svg class="ic xs" viewBox="0 0 24 24"><use href="#i-x"/></svg></span>
+            </div>
+            <span style="font-size:13px;color:#aeb8c8;flex:0 0 auto">取消</span>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(34,211,238,.055);border:1px solid rgba(34,211,238,.16)">
+            <span style="width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399"></span>
+            <span style="font-size:11px;color:#b9e9f5">12 个采集站 · 全部在线</span>
+            <span style="margin-left:auto;font-size:9px;letter-spacing:.08em;color:#7fe9ff;background:rgba(34,211,238,.12);padding:3px 7px;border-radius:6px;font-weight:700">服务端聚合</span>
+          </div>
+
+          <div class="section-head" style="margin-top:17px">
+            <h3 style="font-size:14px">找到 8 个结果</h3>
+            <a style="font-size:10px">按相关度 <svg class="ic xs" viewBox="0 0 24 24" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></a>
+          </div>
+
+          <div style="display:flex;gap:11px;padding:9px;border-radius:15px;background:rgba(255,255,255,.04);border:1px solid var(--line);margin-bottom:9px">
+            <div class="poster art art-dune" style="width:58px;flex:0 0 58px;border-radius:9px"><div class="sun" style="width:26px;height:26px;right:9px;top:10px"></div><span class="rate" style="font-size:9px;left:4px;bottom:4px">8.7</span></div>
+            <div style="flex:1;min-width:0;padding:2px 0">
+              <div style="display:flex;align-items:center;gap:6px"><span style="font-size:14px;font-weight:700">沙丘：第二部</span><span style="font-size:8px;color:#06121a;background:var(--grad);padding:2px 5px;border-radius:4px;font-weight:800">同名聚合</span></div>
+              <div style="font-size:10px;color:var(--sub2);margin-top:4px">2024 · 美国 · 科幻 / 冒险 · 166 分钟</div>
+              <div style="display:flex;gap:5px;margin-top:8px;overflow:hidden">
+                <span style="font-size:9px;color:#9fd9ff;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.2);padding:2px 6px;border-radius:5px;white-space:nowrap">量子资源</span>
+                <span style="font-size:9px;color:#c9b6ff;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.22);padding:2px 6px;border-radius:5px;white-space:nowrap">非凡资源</span>
+                <span style="font-size:9px;color:var(--sub);background:rgba(255,255,255,.05);padding:2px 6px;border-radius:5px;white-space:nowrap">+4</span>
+              </div>
+              <div style="font-size:9px;color:var(--sub2);margin-top:6px">6 个播放源 · 3 个 4K · 最快 12 ms</div>
+            </div>
+            <div style="align-self:center;color:#6d788b"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-chev"/></svg></div>
+          </div>
+
+          <div style="display:flex;gap:11px;padding:9px;border-radius:15px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);margin-bottom:9px">
+            <div class="poster art art-dune" style="width:58px;flex:0 0 58px;border-radius:9px;filter:hue-rotate(-18deg) saturate(.8)"><div class="sun" style="width:26px;height:26px;right:9px;top:12px"></div><span class="rate" style="font-size:9px;left:4px;bottom:4px">8.0</span></div>
+            <div style="flex:1;min-width:0;padding:2px 0">
+              <div style="font-size:14px;font-weight:700">沙丘</div>
+              <div style="font-size:10px;color:var(--sub2);margin-top:4px">2021 · 美国 · 科幻 / 冒险 · 155 分钟</div>
+              <div style="display:flex;gap:5px;margin-top:9px">
+                <span style="font-size:9px;color:#9fd9ff;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.2);padding:2px 6px;border-radius:5px">量子资源</span>
+                <span style="font-size:9px;color:var(--sub);background:rgba(255,255,255,.05);padding:2px 6px;border-radius:5px">+2</span>
+              </div>
+              <div style="font-size:9px;color:var(--sub2);margin-top:6px">3 个播放源 · 1 个 4K</div>
+            </div>
+            <div style="align-self:center;color:#6d788b"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-chev"/></svg></div>
+          </div>
+
+          <div style="display:flex;gap:11px;padding:9px;border-radius:15px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06)">
+            <div class="poster art art-three" style="width:58px;flex:0 0 58px;border-radius:9px"><div class="sun" style="width:34px;height:34px"></div><div class="w" style="font-size:22px;left:5px;top:6px">预</div><span class="rate" style="font-size:9px;left:4px;bottom:4px">7.8</span></div>
+            <div style="flex:1;min-width:0;padding:2px 0">
+              <div style="font-size:14px;font-weight:700">沙丘：预言</div>
+              <div style="font-size:10px;color:var(--sub2);margin-top:4px">2024 · 美国 · 剧集 / 科幻 · 全 6 集</div>
+              <div style="display:flex;gap:5px;margin-top:9px">
+                <span style="font-size:9px;color:#9fd9ff;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.2);padding:2px 6px;border-radius:5px">量子资源</span>
+                <span style="font-size:9px;color:#c9b6ff;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.22);padding:2px 6px;border-radius:5px">非凡资源</span>
+                <span style="font-size:9px;color:var(--sub);background:rgba(255,255,255,.05);padding:2px 6px;border-radius:5px">+2</span>
+              </div>
+              <div style="font-size:9px;color:var(--sub2);margin-top:6px">4 个播放源 · 已更新至第 6 集</div>
+            </div>
+            <div style="align-self:center;color:#6d788b"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-chev"/></svg></div>
+          </div>
+
+          <div class="section-head" style="margin-top:20px">
+            <h3 style="font-size:13px;color:#c9d3e2">相关搜索</h3>
+          </div>
+          <div class="chips" style="flex-wrap:wrap;gap:7px">
+            <span class="chip" style="padding:6px 11px;font-size:11px">沙丘 2 完整版</span>
+            <span class="chip" style="padding:6px 11px;font-size:11px">沙丘 2021</span>
+            <span class="chip" style="padding:6px 11px;font-size:11px">沙丘 预告</span>
+            <span class="chip" style="padding:6px 11px;font-size:11px">维伦纽瓦</span>
+          </div>
+        </div>
+        <div class="home-bar"></div>
+      </div></div>
+      <div class="cap">
+        <div class="k">03 · SEARCH</div>
+        <h4>搜索：跨源同名聚合</h4>
+        <p>多个采集站的同名影片合成一张卡，源以标签展示，点进去再选线路；不用在几十条重复结果里找同一个片。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="t"><span class="num">02</span><h2>看片：详情、播放、直播</h2></div>
+    <p>详情页解决「能不能看、从哪看」；播放器完全原生，横屏即沉浸；直播独立成 Tab，不混在点播里。</p>
+  </div>
+  <div class="grid">
+    <div class="device">
+      <div class="phone"><div class="screen" style="background:#07090b">
+        <div class="island"></div>
+        <div class="art art-dune" style="position:absolute;left:0;right:0;top:0;height:336px">
+          <div class="sun" style="width:96px;height:96px;right:54px;top:62px"></div>
+          <div class="w" style="font-size:92px;right:24px;top:96px;opacity:.1">沙</div>
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,6,10,.42) 0%,rgba(4,6,10,0) 26%,rgba(4,6,10,.18) 62%,#07090b 100%)"></div>
+        </div>
+        <div class="status" style="position:relative;z-index:10"><span>9:41</span><div class="right">
+          <svg class="ic" style="width:17px;height:12px" viewBox="0 0 24 14"><use href="#i-signal"/></svg>
+          <svg class="ic" style="width:16px;height:12px" viewBox="0 0 24 18"><use href="#i-wifi"/></svg>
+          <svg class="ic" style="width:26px;height:13px" viewBox="0 0 28 14"><use href="#i-battery"/></svg>
+        </div></div>
+        <div style="position:relative;z-index:10;display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 16px">
+          <div style="width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.38);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);display:grid;place-items:center"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-back"/></svg></div>
+          <div style="display:flex;gap:9px">
+            <div style="width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.38);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);display:grid;place-items:center"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-share"/></svg></div>
+            <div style="width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.38);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);display:grid;place-items:center"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-more"/></svg></div>
+          </div>
+        </div>
+
+        <div style="position:absolute;left:0;right:0;top:268px;bottom:0;z-index:5;background:#07090b;border-radius:26px 26px 0 0;padding:0 18px;box-shadow:0 -20px 40px rgba(0,0,0,.35)">
+          <div class="poster art art-dune" style="position:absolute;top:-60px;left:18px;width:92px;height:136px;border-radius:14px;border:3px solid #07090b;box-shadow:0 18px 34px -12px rgba(0,0,0,.9);background:linear-gradient(180deg,#c4683e 0%,#7a2d22 46%,#250d10 100%);filter:brightness(.82) saturate(1.05)">
+            <div class="sun" style="width:38px;height:38px;right:12px;top:14px"></div>
+            <div class="w" style="font-size:30px;right:8px;bottom:12px">沙</div>
+            <span class="rate">8.7</span>
+          </div>
+          <div style="padding-left:112px;padding-top:10px;min-height:96px">
+            <div style="font-size:22px;font-weight:800;letter-spacing:-.02em">沙丘：第二部</div>
+            <div style="font-size:10px;color:var(--sub2);margin-top:4px;letter-spacing:.02em">Dune: Part Two</div>
+            <div style="display:flex;gap:5px;margin-top:9px;flex-wrap:wrap">
+              <span style="font-size:9px;color:#ffd08a;background:rgba(255,184,76,.13);border:1px solid rgba(255,196,110,.3);padding:2px 6px;border-radius:5px;font-weight:700">豆瓣 8.7</span>
+              <span style="font-size:9px;color:#7fe9ff;background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.22);padding:2px 6px;border-radius:5px">6 个源</span>
+              <span style="font-size:9px;color:#c9b6ff;background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.22);padding:2px 6px;border-radius:5px">4K HDR</span>
+            </div>
+          </div>
+          <div style="font-size:10px;color:var(--sub);margin-top:2px">2024 · 美国 · 166 分钟 · 科幻 / 冒险 / 剧情</div>
+
+          <div style="display:flex;gap:9px;margin-top:15px">
+            <div class="btn primary" style="flex:1;height:44px;justify-content:center;font-size:13px;border-radius:13px"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-play"/></svg>播放正片 · 第 1 集</div>
+            <div style="width:44px;height:44px;border-radius:13px;background:rgba(255,255,255,.06);border:1px solid var(--line);display:grid;place-items:center;color:#c9d3e2"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-heart"/></svg></div>
+            <div style="width:44px;height:44px;border-radius:13px;background:rgba(255,255,255,.06);border:1px solid var(--line);display:grid;place-items:center;color:#c9d3e2"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-download"/></svg></div>
+          </div>
+
+          <div style="margin-top:16px">
+            <div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:12px;font-weight:700">简介</span><span style="font-size:10px;color:var(--sub2)">展开 <svg class="ic xs" viewBox="0 0 24 24" style="display:inline-block;vertical-align:-2px;transform:rotate(90deg)"><use href="#i-chev"/></svg></span></div>
+            <div style="font-size:10.5px;line-height:1.7;color:var(--sub);margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">保罗·厄崔迪与契妮和弗雷曼人联手，踏上复仇之路。面对挚爱之死与宇宙命运的抉择，他必须阻止一场只有他能预见的灾难。</div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:16px">
+            <div style="font-size:12px;font-weight:700">选集 <span style="font-size:9px;color:var(--sub2);font-weight:400;margin-left:4px">共 24 集</span></div>
+            <div style="display:flex;gap:4px;background:rgba(255,255,255,.045);padding:3px;border-radius:8px">
+              <span style="font-size:9px;padding:4px 8px;border-radius:6px;background:var(--grad);color:#06121a;font-weight:700">线路 1 · 4K</span>
+              <span style="font-size:9px;padding:4px 8px;border-radius:6px;color:var(--sub)">线路 2</span>
+              <span style="font-size:9px;padding:4px 8px;border-radius:6px;color:var(--sub)">线路 3</span>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:9px">
+            <div style="height:32px;border-radius:8px;background:var(--grad);color:#06121a;font-size:10px;font-weight:800;display:grid;place-items:center">01</div>
+            <div style="height:32px;border-radius:8px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:#aeb8c8;font-size:10px;display:grid;place-items:center">02</div>
+            <div style="height:32px;border-radius:8px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:#aeb8c8;font-size:10px;display:grid;place-items:center">03</div>
+            <div style="height:32px;border-radius:8px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:#aeb8c8;font-size:10px;display:grid;place-items:center">04</div>
+            <div style="height:32px;border-radius:8px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:#aeb8c8;font-size:10px;display:grid;place-items:center">05</div>
+            <div style="height:32px;border-radius:8px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:#aeb8c8;font-size:10px;display:grid;place-items:center">06</div>
+            <div style="height:32px;border-radius:8px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:#aeb8c8;font-size:10px;display:grid;place-items:center">07</div>
+            <div style="height:32px;border-radius:8px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:#aeb8c8;font-size:10px;display:grid;place-items:center">08</div>
+            <div style="height:32px;border-radius:8px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:#aeb8c8;font-size:10px;display:grid;place-items:center">09</div>
+            <div style="height:32px;border-radius:8px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:#aeb8c8;font-size:10px;display:grid;place-items:center">10</div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:16px">
+            <div style="font-size:12px;font-weight:700">主演</div>
+            <span style="font-size:10px;color:var(--sub2)">全部 12 人</span>
+          </div>
+          <div style="display:flex;gap:14px;margin-top:10px">
+            <div style="text-align:center"><div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#e9b872,#7a4b2a);margin:0 auto"></div><div style="font-size:9px;color:var(--sub);margin-top:5px">提莫西</div></div>
+            <div style="text-align:center"><div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#8d6e58,#3a2620);margin:0 auto"></div><div style="font-size:9px;color:var(--sub);margin-top:5px">赞达亚</div></div>
+            <div style="text-align:center"><div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#d9b6a0,#6b4436);margin:0 auto"></div><div style="font-size:9px;color:var(--sub);margin-top:5px">丽贝卡</div></div>
+            <div style="text-align:center"><div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#a8b8c8,#3a4656);margin:0 auto"></div><div style="font-size:9px;color:var(--sub);margin-top:5px">奥斯汀</div></div>
+            <div style="text-align:center"><div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#c8a878,#5a4028);margin:0 auto"></div><div style="font-size:9px;color:var(--sub);margin-top:5px">哈维尔</div></div>
+          </div>
+        </div>
+        <div class="home-bar"></div>
+      </div></div>
+      <div class="cap">
+        <div class="k">04 · DETAIL</div>
+        <h4>详情：一处完成选源与选集</h4>
+        <p>头图用影片场景而不是海报放大；播放是唯一主 CTA，线路与剧集同屏切换，收藏/下载作为次级动作。</p>
+      </div>
+    </div>
+    <div class="device">
+      <div class="phone"><div class="screen">
+        <div class="island"></div>
+        <div class="status"><span>9:41</span><div class="right">
+          <svg class="ic" style="width:17px;height:12px" viewBox="0 0 24 14"><use href="#i-signal"/></svg>
+          <svg class="ic" style="width:16px;height:12px" viewBox="0 0 24 18"><use href="#i-wifi"/></svg>
+          <svg class="ic" style="width:26px;height:13px" viewBox="0 0 28 14"><use href="#i-battery"/></svg>
+        </div></div>
+        <div style="flex:1;overflow:hidden;padding:0 18px 96px">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;padding:6px 0 14px">
+            <div>
+              <div style="font-size:31px;font-weight:800;letter-spacing:-.02em">直播</div>
+              <div style="font-size:11px;color:var(--sub2);margin-top:5px">128 个频道 · 8 个订阅源</div>
+            </div>
+            <div style="display:flex;gap:9px;color:#9aa5b8">
+              <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid var(--line);display:grid;place-items:center"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-calendar"/></svg></div>
+              <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid var(--line);display:grid;place-items:center"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-search"/></svg></div>
+            </div>
+          </div>
+
+          <div class="art art-live" style="height:186px;border-radius:18px;box-shadow:0 20px 40px -18px rgba(0,0,0,.9)">
+            <div style="position:absolute;inset:0;background:radial-gradient(ellipse 55% 45% at 50% 40%,rgba(120,235,255,.28),transparent 70%)"></div>
+            <div style="position:absolute;left:0;right:0;top:46%;height:26%;background:linear-gradient(180deg,rgba(16,70,54,.55),rgba(4,20,16,.9));border-top:1px solid rgba(120,255,200,.12)"></div>
+            <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,8,12,.35),transparent 35%,rgba(3,8,12,.92) 100%)"></div>
+            <div style="position:absolute;top:12px;left:12px;display:flex;gap:6px">
+              <span class="badge red" style="font-size:9px;letter-spacing:.1em">● LIVE</span>
+              <span class="badge" style="font-size:9px">CCTV-5</span>
+            </div>
+            <div style="position:absolute;top:12px;right:12px"><span class="badge" style="font-size:9px">4K</span></div>
+            <div style="position:absolute;left:14px;right:14px;bottom:12px">
+              <div style="font-size:9px;letter-spacing:.14em;color:#7fe9ff;font-weight:700">NBA 常规赛</div>
+              <div style="font-size:17px;font-weight:800;margin-top:4px">湖人 vs 勇士</div>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:9px">
+                <span style="font-size:9px;color:rgba(255,255,255,.6)">10:30</span>
+                <div style="flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.18)"><div style="width:64%;height:100%;border-radius:2px;background:linear-gradient(90deg,#22d3ee,#34d399)"></div></div>
+                <span style="font-size:9px;color:rgba(255,255,255,.6)">13:00</span>
+              </div>
+            </div>
+            <div style="position:absolute;right:14px;bottom:58px;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.42);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.28);display:grid;place-items:center"><svg class="ic" viewBox="0 0 24 24" style="color:#fff"><use href="#i-play"/></svg></div>
+          </div>
+
+          <div class="chips" style="margin-top:13px">
+            <span class="chip on" style="padding:6px 13px;font-size:11px">全部</span>
+            <span class="chip" style="padding:6px 13px;font-size:11px">央视</span>
+            <span class="chip" style="padding:6px 13px;font-size:11px">卫视</span>
+            <span class="chip" style="padding:6px 13px;font-size:11px">体育</span>
+            <span class="chip" style="padding:6px 13px;font-size:11px">影视</span>
+            <span class="chip" style="padding:6px 13px;font-size:11px">少儿</span>
+          </div>
+
+          <div class="section-head" style="margin-top:16px">
+            <h3 style="font-size:14px">正在播出</h3><a style="font-size:10px">节目单 <svg class="ic xs" viewBox="0 0 24 24"><use href="#i-chev"/></svg></a>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.055)">
+            <div style="width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#e23b3b,#8a1212);display:grid;place-items:center;font-size:13px;font-weight:900;color:#fff;flex:0 0 42px">5+</div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:6px"><span style="font-size:13px;font-weight:650">CCTV-5 体育</span><span style="font-size:8px;color:#ff8098;border:1px solid rgba(255,59,92,.45);padding:1px 4px;border-radius:4px;font-weight:700">LIVE</span></div>
+              <div style="font-size:10px;color:var(--sub2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">NBA 常规赛：湖人 vs 勇士</div>
+            </div>
+            <div style="color:#7fe9ff"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-play"/></svg></div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.055)">
+            <div style="width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#3b6fe2,#122a6b);display:grid;place-items:center;font-size:13px;font-weight:900;color:#fff;flex:0 0 42px">1</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;font-weight:650">CCTV-1 综合</div>
+              <div style="font-size:10px;color:var(--sub2);margin-top:4px">新闻联播 · 19:00 - 19:30</div>
+            </div>
+            <div style="color:#5f6b7e"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-play"/></svg></div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.055)">
+            <div style="width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#f2a33b,#c05a12);display:grid;place-items:center;font-size:13px;font-weight:900;color:#fff;flex:0 0 42px">芒</div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;align-items:center;gap:6px"><span style="font-size:13px;font-weight:650">湖南卫视</span><span style="font-size:8px;color:#ff8098;border:1px solid rgba(255,59,92,.45);padding:1px 4px;border-radius:4px;font-weight:700">LIVE</span></div>
+              <div style="font-size:10px;color:var(--sub2);margin-top:4px">你好，星期六 · 20:10 - 22:00</div>
+            </div>
+            <div style="color:#5f6b7e"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-play"/></svg></div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:11px;padding:11px 0">
+            <div style="width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#3bb6c9,#0f5c74);display:grid;place-items:center;font-size:13px;font-weight:900;color:#fff;flex:0 0 42px">东</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;font-weight:650">东方卫视</div>
+              <div style="font-size:10px;color:var(--sub2);margin-top:4px">东方新闻 · 18:30 - 19:00</div>
+            </div>
+            <div style="color:#5f6b7e"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-play"/></svg></div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-home"/></svg>首页</div>
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-compass"/></svg>发现</div>
+          <div class="tab on"><svg class="ic" viewBox="0 0 24 24"><use href="#i-tv"/></svg>直播<span class="dot"></span></div>
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg>我的</div>
+        </div>
+        <div class="home-bar"></div>
+      </div></div>
+      <div class="cap">
+        <div class="k">05 · LIVE</div>
+        <h4>直播：频道 + 节目单</h4>
+        <p>M3U 与 EPG 解析后按分组浏览，正在播出的节目直接显示进度；点频道即播，不经过详情页。</p>
+      </div>
+    </div>
+    <div class="device">
+      <div class="phone"><div class="screen">
+        <div class="island"></div>
+        <div class="status"><span>9:41</span><div class="right">
+          <svg class="ic" style="width:17px;height:12px" viewBox="0 0 24 14"><use href="#i-signal"/></svg>
+          <svg class="ic" style="width:16px;height:12px" viewBox="0 0 24 18"><use href="#i-wifi"/></svg>
+          <svg class="ic" style="width:26px;height:13px" viewBox="0 0 28 14"><use href="#i-battery"/></svg>
+        </div></div>
+        <div style="flex:1;overflow:hidden;padding:6px 18px 96px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:52px;height:52px;border-radius:50%;background:var(--grad);padding:2px">
+                <div style="width:100%;height:100%;border-radius:50%;background:#0a0e15;display:grid;place-items:center;font-size:18px;font-weight:800;background-image:radial-gradient(circle at 30% 20%,rgba(34,211,238,.22),transparent 55%);">阿</div>
+              </div>
+              <div>
+                <div style="font-size:17px;font-weight:750">本地用户</div>
+                <div style="font-size:10px;color:var(--sub2);margin-top:4px">数据仅保存在本机 · 无需注册</div>
+              </div>
+            </div>
+            <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid var(--line);display:grid;place-items:center;color:#9aa5b8"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-settings"/></svg></div>
+          </div>
+
+          <div style="display:flex;margin-top:18px;padding:14px 0;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line)">
+            <div style="flex:1;text-align:center;border-right:1px solid var(--line)">
+              <div style="font-size:19px;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent">128</div>
+              <div style="font-size:9px;color:var(--sub2);margin-top:4px">观看记录</div>
+            </div>
+            <div style="flex:1;text-align:center;border-right:1px solid var(--line)">
+              <div style="font-size:19px;font-weight:800">36</div>
+              <div style="font-size:9px;color:var(--sub2);margin-top:4px">我的收藏</div>
+            </div>
+            <div style="flex:1;text-align:center">
+              <div style="font-size:19px;font-weight:800">12</div>
+              <div style="font-size:9px;color:var(--sub2);margin-top:4px">追剧中</div>
+            </div>
+          </div>
+
+          <div class="section-head" style="margin-top:20px">
+            <h3 style="font-size:14px">继续观看</h3><a style="font-size:10px">全部 <svg class="ic xs" viewBox="0 0 24 24"><use href="#i-chev"/></svg></a>
+          </div>
+          <div style="display:flex;align-items:center;gap:11px;margin-bottom:10px">
+            <div class="art art-neon" style="width:82px;height:52px;border-radius:9px;flex:0 0 82px"><div class="sun" style="width:26px;height:26px;right:8px;top:8px"></div><div style="position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(0,0,0,.4))"></div></div>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:12px;font-weight:650">银翼杀手 2049</div>
+              <div style="font-size:9px;color:var(--sub2);margin-top:4px">看到 1:38:20 · 剩余 54 分钟</div>
+              <div style="margin-top:7px;height:2.5px;border-radius:2px;background:rgba(255,255,255,.12)"><div style="width:62%;height:100%;border-radius:2px;background:var(--grad)"></div></div>
+            </div>
+            <div style="color:#7fe9ff"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-play"/></svg></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:11px">
+            <div class="art art-crime" style="width:82px;height:52px;border-radius:9px;flex:0 0 82px"><div class="sun" style="width:22px;height:22px;right:8px;top:8px"></div><div style="position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(0,0,0,.4))"></div></div>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:12px;font-weight:650">狂飙 · 第 12 集</div>
+              <div style="font-size:9px;color:var(--sub2);margin-top:4px">看到 18:42 · 剩余 27 分钟</div>
+              <div style="margin-top:7px;height:2.5px;border-radius:2px;background:rgba(255,255,255,.12)"><div style="width:34%;height:100%;border-radius:2px;background:var(--grad)"></div></div>
+            </div>
+            <div style="color:#7fe9ff"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-play"/></svg></div>
+          </div>
+
+          <div style="margin-top:20px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid var(--line);overflow:hidden">
+            <div style="display:flex;align-items:center;gap:11px;padding:12px 13px;border-bottom:1px solid rgba(255,255,255,.05)">
+              <div style="width:30px;height:30px;border-radius:9px;background:var(--grad-soft);display:grid;place-items:center;color:#7fe9ff"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-grid"/></svg></div>
+              <div style="flex:1"><div style="font-size:12px;font-weight:600">数据源管理</div><div style="font-size:9px;color:var(--sub2);margin-top:3px">12 个采集站 · 全部在线</div></div>
+              <div style="color:#5f6b7e"><svg class="ic xs" viewBox="0 0 24 24"><use href="#i-chev"/></svg></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:11px;padding:12px 13px;border-bottom:1px solid rgba(255,255,255,.05)">
+              <div style="width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.055);display:grid;place-items:center;color:#c9b6ff"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-tv"/></svg></div>
+              <div style="flex:1"><div style="font-size:12px;font-weight:600">直播源与节目单</div><div style="font-size:9px;color:var(--sub2);margin-top:3px">8 个订阅 · EPG 已同步</div></div>
+              <div style="color:#5f6b7e"><svg class="ic xs" viewBox="0 0 24 24"><use href="#i-chev"/></svg></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:11px;padding:12px 13px;border-bottom:1px solid rgba(255,255,255,.05)">
+              <div style="width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.055);display:grid;place-items:center;color:#ffd08a"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-download"/></svg></div>
+              <div style="flex:1"><div style="font-size:12px;font-weight:600">播放与下载</div><div style="font-size:9px;color:var(--sub2);margin-top:3px">4K 优先 · 自动连播 · 仅 Wi-Fi 下载</div></div>
+              <div style="color:#5f6b7e"><svg class="ic xs" viewBox="0 0 24 24"><use href="#i-chev"/></svg></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:11px;padding:12px 13px;border-bottom:1px solid rgba(255,255,255,.05)">
+              <div style="width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.055);display:grid;place-items:center;color:#9fd9ff"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-compass"/></svg></div>
+              <div style="flex:1"><div style="font-size:12px;font-weight:600">外观与语言</div><div style="font-size:9px;color:var(--sub2);margin-top:3px">深色 · 简体中文</div></div>
+              <div style="color:#5f6b7e"><svg class="ic xs" viewBox="0 0 24 24"><use href="#i-chev"/></svg></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:11px;padding:12px 13px;border-bottom:1px solid rgba(255,255,255,.05)">
+              <div style="width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.055);display:grid;place-items:center;color:#aeb8c8"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-clock"/></svg></div>
+              <div style="flex:1"><div style="font-size:12px;font-weight:600">清理缓存</div><div style="font-size:9px;color:var(--sub2);margin-top:3px">海报与接口缓存 1.2 GB</div></div>
+              <div style="color:#5f6b7e"><svg class="ic xs" viewBox="0 0 24 24"><use href="#i-chev"/></svg></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:11px;padding:12px 13px">
+              <div style="width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.055);display:grid;place-items:center;color:#8b95a7"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-more"/></svg></div>
+              <div style="flex:1"><div style="font-size:12px;font-weight:600">关于 LibreTV</div><div style="font-size:9px;color:var(--sub2);margin-top:3px">原生版 v1.0.0 · 开源致谢</div></div>
+              <div style="color:#5f6b7e"><svg class="ic xs" viewBox="0 0 24 24"><use href="#i-chev"/></svg></div>
+            </div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-home"/></svg>首页</div>
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-compass"/></svg>发现</div>
+          <div class="tab"><svg class="ic" viewBox="0 0 24 24"><use href="#i-tv"/></svg>直播</div>
+          <div class="tab on"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg>我的<span class="dot"></span></div>
+        </div>
+        <div class="home-bar"></div>
+      </div></div>
+      <div class="cap">
+        <div class="k">06 · PROFILE</div>
+        <h4>我的：本地数据，可控可清</h4>
+        <p>不强制登录，观看记录与收藏落在本机；数据源、直播源、播放偏好都从这一页进入，符合工具型 App 的习惯。</p>
+      </div>
+    </div>
+  </div>
+  <style>
+    .player-flex{display:flex;gap:50px;align-items:center;justify-content:center;flex-wrap:wrap}
+    .landscape{position:relative;width:844px;height:390px;border-radius:50px;background:#0b0d11;flex:0 0 auto;
+      box-shadow:0 60px 110px -40px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.14),0 0 0 9px #14171d,0 0 0 10px rgba(255,255,255,.06)}
+    .lscreen{position:absolute;inset:8px;border-radius:43px;overflow:hidden;background:#000}
+    .lisland{position:absolute;left:18px;top:50%;transform:translateY(-50%);width:28px;height:88px;border-radius:16px;background:#000;z-index:20;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
+    .ltop{position:absolute;top:0;left:0;right:0;padding:16px 22px 40px;display:flex;align-items:center;gap:12px;z-index:6;background:linear-gradient(180deg,rgba(0,0,0,.68),transparent)}
+    .lbtn{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);display:grid;place-items:center;color:#fff;flex:0 0 auto}
+    .ltitle{font-size:13px;font-weight:650}
+    .lsub{font-size:9px;color:rgba(255,255,255,.55);margin-top:3px}
+    .lcenter{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:5}
+    .bigplay{width:66px;height:66px;border-radius:50%;background:rgba(255,255,255,.14);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.28);display:grid;place-items:center;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+    .gest{position:absolute;top:50%;transform:translateY(-50%);font-size:10px;color:rgba(255,255,255,.5);letter-spacing:.04em;z-index:4}
+    .lbottom{position:absolute;left:0;right:0;bottom:0;padding:50px 24px 14px;background:linear-gradient(0deg,rgba(0,0,0,.9),transparent);z-index:6}
+    .lbar{height:4px;border-radius:2px;background:rgba(255,255,255,.22);position:relative}
+    .lbar i{display:block;height:100%;width:28%;border-radius:2px;background:var(--grad)}
+    .lbar b{position:absolute;left:28%;top:50%;transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 0 10px rgba(34,211,238,.8)}
+    .lcontrols{display:flex;align-items:center;gap:16px;margin-top:12px;font-size:11px;color:#dfe6f2}
+    .lchip{padding:5px 9px;border-radius:7px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);font-size:10px;font-weight:600}
+    .ldrawer{position:absolute;right:18px;top:74px;width:230px;border-radius:16px;background:rgba(10,14,21,.72);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.13);padding:12px;z-index:8}
+    .p-notes{width:520px}
+    .p-notes h3{font-size:22px;font-weight:750;margin-bottom:8px}
+    .p-notes .desc{font-size:12px;line-height:1.8;color:var(--sub)}
+    .p-notes ul{list-style:none;margin-top:20px;display:flex;flex-direction:column;gap:12px}
+    .p-notes li{display:flex;gap:10px;font-size:12px;line-height:1.65;color:#b9c4d4}
+    .p-notes li b{color:#eaf0f8;font-weight:650}
+    .p-notes li span.k{flex:0 0 auto;width:20px;height:20px;border-radius:6px;background:var(--grad-soft);color:#7fe9ff;font-size:9px;font-weight:800;display:grid;place-items:center;margin-top:1px}
+    .ds-grid{display:grid;grid-template-columns:1.05fr 1fr 1.15fr;gap:20px}
+    .ds-card{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:20px;padding:24px}
+    .ds-card h5{font-size:14px;font-weight:700;margin-bottom:4px}
+    .ds-card .sub{font-size:10px;color:var(--sub2);margin-bottom:18px}
+    .swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .swatch{height:54px;border-radius:12px;position:relative;border:1px solid rgba(255,255,255,.1)}
+    .swatch span{position:absolute;left:7px;bottom:5px;font-size:8px;color:rgba(255,255,255,.7);letter-spacing:.02em}
+    .type-row{display:flex;align-items:baseline;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.055);font-size:11px;color:var(--sub)}
+    .type-row b{color:#eef3fa;font-weight:700}
+    .ds-list{list-style:none;display:flex;flex-direction:column;gap:12px}
+    .ds-list li{font-size:11.5px;line-height:1.65;color:#aeb8c8;display:flex;gap:8px}
+    .ds-list li i{color:#7fe9ff;font-style:normal;font-weight:800;font-size:10px;margin-top:1px}
+    .footer-note{margin-top:64px;padding:26px 30px;border-radius:20px;border:1px solid rgba(34,211,238,.18);background:linear-gradient(135deg,rgba(34,211,238,.06),rgba(236,72,153,.05));display:flex;align-items:center;justify-content:space-between;gap:24px}
+    .footer-note .t{font-size:13px;line-height:1.8;color:#c9d3e2}
+    .footer-note .t b{color:#fff}
+    .footer-note .tag{flex:0 0 auto;font-size:11px;font-weight:700;padding:11px 18px;border-radius:999px;background:var(--grad);color:#05121a}
+  </style>
+
+  <div class="band">
+    <div class="t"><span class="num">03</span><h2>播放：横屏即沉浸</h2></div>
+    <p>播放页不再跳 WebView。AVPlayer 原生解码，控制层用 SwiftUI 重画，剧集抽屉不打断播放。</p>
+  </div>
+
+  <div class="player-flex">
+    <div class="landscape">
+      <div class="lscreen">
+        <div class="art art-dune" style="position:absolute;inset:0">
+          <div class="sun" style="width:190px;height:190px;right:130px;top:52px"></div>
+          <div class="w" style="font-size:150px;right:70px;bottom:70px;opacity:.06">沙</div>
+          <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,6,10,.4) 0%,rgba(3,6,10,.05) 32%,rgba(3,6,10,.35) 62%,rgba(3,6,10,.92) 100%)"></div>
+        </div>
+        <div class="ltop">
+          <div class="lbtn"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-back"/></svg></div>
+          <div style="flex:1">
+            <div class="ltitle">沙丘：第二部</div>
+            <div class="lsub">第 1 集 · 线路 1 · 4K HDR</div>
+          </div>
+          <span class="lchip">跳过片头</span>
+          <div class="lbtn"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-cast"/></svg></div>
+          <div class="lbtn"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-more"/></svg></div>
+        </div>
+
+        <div class="lcenter">
+          <div class="bigplay">
+            <div style="display:flex;gap:6px">
+              <span style="width:5px;height:20px;border-radius:2px;background:#fff"></span>
+              <span style="width:5px;height:20px;border-radius:2px;background:#fff"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ldrawer">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="font-size:11px;font-weight:700">选集 <span style="font-size:8px;color:rgba(255,255,255,.45);font-weight:400">共 24 集</span></div>
+            <span style="font-size:8px;color:rgba(255,255,255,.4)">线路 1</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px">
+            <div style="height:26px;border-radius:6px;background:var(--grad);color:#05121a;font-size:9px;font-weight:800;display:grid;place-items:center">01</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">02</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">03</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">04</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">05</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">06</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">07</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">08</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">09</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">10</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">11</div>
+            <div style="height:26px;border-radius:6px;background:rgba(255,255,255,.08);font-size:9px;display:grid;place-items:center;color:#cfd8e5">12</div>
+          </div>
+        </div>
+
+        <div class="lbottom">
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:9px;color:rgba(255,255,255,.65);margin-bottom:6px">
+            <span>00:42:18</span><span>02:46:00</span>
+          </div>
+          <div class="lbar"><i></i><b></b></div>
+          <div class="lcontrols">
+            <div style="display:flex;gap:4px;align-items:center">
+              <span style="width:4px;height:14px;border-radius:2px;background:#fff"></span>
+              <span style="width:4px;height:14px;border-radius:2px;background:#fff"></span>
+            </div>
+            <svg class="ic sm" viewBox="0 0 24 24"><use href="#i-next"/></svg>
+            <span style="font-size:10px;color:rgba(255,255,255,.6)">下一集</span>
+            <div style="flex:1"></div>
+            <span class="lchip">1.5×</span>
+            <span class="lchip">4K</span>
+            <span class="lchip">选集</span>
+            <div class="lbtn" style="width:28px;height:28px"><svg class="ic sm" viewBox="0 0 24 24"><use href="#i-full"/></svg></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-notes">
+      <div style="font-size:11px;letter-spacing:.2em;color:var(--cyan);font-weight:700;margin-bottom:12px">07 · PLAYER</div>
+      <h3>原生播放器，不是网页全屏</h3>
+      <p class="desc">HLS 交给 AVPlayer，控制层用 SwiftUI 重画。横屏自动进入沉浸模式，竖屏保持 16:9 窗口，可随时展开选集。</p>
+      <ul>
+        <li><span class="k">01</span><div><b>原生解码：</b>支持 4K / HDR / 杜比音轨，AirPlay 与画中画由系统接管。</div></li>
+        <li><span class="k">02</span><div><b>手势：</b>双击暂停，左右滑动快进/快退，上下滑动调亮度与音量。</div></li>
+        <li><span class="k">03</span><div><b>不打断：</b>选集抽屉浮在画面上，切换剧集不退出播放页。</div></li>
+        <li><span class="k">04</span><div><b>直播同一套内核：</b>M3U 的 HLS 频道直接播；HTTP-FLV 后续再接额外内核。</div></li>
+        <li><span class="k">05</span><div><b>续播：</b>进度写入 SwiftData，下次打开自动定位到上次位置。</div></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="t"><span class="num">04</span><h2>设计规范</h2></div>
+    <p>颜色直接取自现有 App 图标的渐变，深色底保证海报成为唯一高饱和区域。</p>
+  </div>
+
+  <div class="ds-grid">
+    <div class="ds-card">
+      <h5>色彩</h5><div class="sub">深色影院底 + 品牌三色</div>
+      <div class="swatches">
+        <div class="swatch" style="background:#06080c"><span>#06080C</span></div>
+        <div class="swatch" style="background:#121821"><span>#121821</span></div>
+        <div class="swatch" style="background:#f2f5f9"><span style="color:#111">#F2F5F9</span></div>
+        <div class="swatch" style="background:#8b95a7"><span>#8B95A7</span></div>
+        <div class="swatch" style="background:linear-gradient(135deg,#22d3ee,#7c6cf6)"><span>#22D3EE</span></div>
+        <div class="swatch" style="background:linear-gradient(135deg,#7c6cf6,#ec4899)"><span>#8B5CF6</span></div>
+        <div class="swatch" style="background:#ec4899"><span>#EC4899</span></div>
+        <div class="swatch" style="background:#ff3b5c"><span>#FF3B5C</span></div>
+      </div>
+      <div style="font-size:10px;line-height:1.7;color:var(--sub2);margin-top:16px">渐变只用于主 CTA、选中态、进度条。大面积背景保持近黑，避免和海报抢注意力。</div>
+    </div>
+
+    <div class="ds-card">
+      <h5>字体与圆角</h5><div class="sub">SF Pro / PingFang SC</div>
+      <div class="type-row"><b style="font-size:24px">页面大标题</b><span>26 / 32 Bold</span></div>
+      <div class="type-row"><b style="font-size:16px">模块标题</b><span>16 Semibold</span></div>
+      <div class="type-row"><b style="font-size:13px">卡片标题</b><span>13 Medium</span></div>
+      <div class="type-row"><b style="font-size:11px;color:var(--sub)">辅助信息</b><span>10 / 11 Regular</span></div>
+      <div style="display:flex;gap:8px;margin-top:18px">
+        <div style="width:54px;height:36px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid var(--line);display:grid;place-items:center;font-size:9px;color:var(--sub)">22 卡片</div>
+        <div style="width:44px;height:36px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line);display:grid;place-items:center;font-size:9px;color:var(--sub)">14 海报</div>
+        <div style="width:54px;height:36px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);display:grid;place-items:center;font-size:9px;color:var(--sub)">胶囊</div>
+      </div>
+    </div>
+
+    <div class="ds-card">
+      <h5>交互原则</h5><div class="sub">信息层级与可点区域</div>
+      <ul class="ds-list">
+        <li><i>01</i><div>海报 &gt; 标题 &gt; 元信息，任何卡片不在一个层级堆四种字号。</div></li>
+        <li><i>02</i><div>关键动作只保留一个渐变按钮，其余用玻璃/描边按钮。</div></li>
+        <li><i>03</i><div>所有可点区域不小于 44pt，列表行整行可点。</div></li>
+        <li><i>04</i><div>加载用骨架屏，失败给错误码 + 重试，禁止纯黑屏。</div></li>
+        <li><i>05</i><div>换源、选集、倍速都在当前页面完成，不跳新页面。</div></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    <div class="t"><b>下一步：</b>确认这套视觉方向后，我按此稿把工程从 WKWebView 改成 SwiftUI 原生界面（首页/发现/搜索/详情/直播/我的 + AVPlayer 播放器），数据层接 LibreTV 的聚合接口。Mac 侧只需 Xcode 打包与签名。</div>
+    <div class="tag">确认后开始写代码</div>
+  </div>
+</div>
+</body>
+</html>
