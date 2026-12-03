@@ -35,6 +35,7 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var currentTime: Double = 0
     @Published private(set) var duration: Double = 0
     @Published private(set) var isPlaying = false
+    @Published private(set) var rate: Double = 1.0
     @Published var volume: Double = 1 {
         didSet { player.volume = Float(volume) }
     }
@@ -82,13 +83,20 @@ final class PlayerEngine: ObservableObject {
             player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         }
         player.play()
+        if rate != 1.0 {
+            player.rate = Float(rate)
+        }
         isPlaying = true
         currentTime = max(0, startAt)
         duration = 0
     }
 
     func play() {
-        player.play()
+        if rate == 1.0 {
+            player.play()
+        } else {
+            player.rate = Float(rate)
+        }
         isPlaying = true
     }
 
@@ -99,6 +107,13 @@ final class PlayerEngine: ObservableObject {
 
     func toggle() {
         if isPlaying { pause() } else { play() }
+    }
+
+    func setRate(_ value: Double) {
+        rate = value
+        if isPlaying {
+            player.rate = Float(value)
+        }
     }
 
     func seek(to seconds: Double) {
@@ -246,7 +261,7 @@ struct PlayerPane: View {
             )
             .accentColor(Theme.cyan)
 
-            HStack(spacing: 8) {
+            HStack(spacing: 7) {
                 iconButton(engine.isPlaying ? "pause.fill" : "play.fill") {
                     engine.toggle()
                 }
@@ -265,14 +280,16 @@ struct PlayerPane: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
 
-                Spacer(minLength: 4)
+                speedMenu
+
+                Spacer(minLength: 2)
 
                 Image(systemName: volumeIcon)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(.white.opacity(0.75))
 
                 Slider(value: $engine.volume, in: 0...1)
-                    .frame(width: 50)
+                    .frame(width: 44)
                     .accentColor(Theme.cyan)
 
                 iconButton(isFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
@@ -297,6 +314,39 @@ struct PlayerPane: View {
         }
         .buttonStyle(PlainButtonStyle())
         .disabled(!enabled)
+    }
+
+    private var speedMenu: some View {
+        Menu {
+            ForEach(PlayerPane.speeds, id: \.self) { value in
+                Button(action: { engine.setRate(value) }) {
+                    if engine.rate == value {
+                        Label(speedLabel(value), systemImage: "checkmark")
+                    } else {
+                        Text(speedLabel(value))
+                    }
+                }
+            }
+        } label: {
+            Text(speedLabel(engine.rate))
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(.white.opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(width: 34, height: 26)
+                .background(Color.white.opacity(0.14))
+                .cornerRadius(7)
+        }
+    }
+
+    static let speeds: [Double] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
+
+    private func speedLabel(_ value: Double) -> String {
+        if value == 1.0 { return "1.0x" }
+        if value == 2.0 { return "2.0x" }
+        if value == 1.5 { return "1.5x" }
+        if value == 0.75 { return "0.75x" }
+        return String(format: "%.1fx", value)
     }
 
     private var volumeIcon: String {
