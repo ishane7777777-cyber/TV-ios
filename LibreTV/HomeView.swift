@@ -25,6 +25,7 @@ struct HomeView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var loadToken = UUID()
+    @State private var showSearch = false
 
     var body: some View {
         NavigationView {
@@ -71,6 +72,12 @@ struct HomeView: View {
                 .refreshable { await load() }
             }
             .navigationBarHidden(true)
+            .background(
+                NavigationLink(destination: SearchContentView(), isActive: $showSearch) {
+                    EmptyView()
+                }
+                .hidden()
+            )
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .task { await load() }
@@ -97,7 +104,7 @@ struct HomeView: View {
     }
 
     private var searchEntry: some View {
-        NavigationLink(destination: SearchContentView()) {
+        Button(action: { showSearch = true }) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 14, weight: .medium))
