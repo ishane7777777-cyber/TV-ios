@@ -14,6 +14,12 @@ struct FeedFilter: Identifiable, Hashable {
     ]
 }
 
+private enum HomeRoute: Hashable {
+    case search
+    case title(String)
+    case detail(SearchItem, Int)
+}
+
 struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     @Binding var selection: Int
@@ -25,7 +31,7 @@ struct HomeView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var loadToken = UUID()
-    @State private var showSearch = false
+    @State private var route: HomeRoute?
 
     var body: some View {
         NavigationView {
@@ -70,19 +76,41 @@ struct HomeView: View {
                     .padding(.bottom, 28)
                 }
                 .refreshable { await load() }
-            }
-            .navigationBarHidden(true)
-            .background(
-                NavigationLink(destination: SearchContentView(), isActive: $showSearch) {
+
+                NavigationLink(destination: routeDestination, isActive: routeBinding) {
                     EmptyView()
                 }
                 .hidden()
-            )
+            }
+            .navigationBarHidden(true)
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .task { await load() }
         .onChange(of: filter) { _ in
             Task { await reloadSelected() }
+        }
+    }
+
+    // MARK: 路由
+
+    private var routeBinding: Binding<Bool> {
+        Binding(
+            get: { route != nil },
+            set: { isActive in if !isActive { route = nil } }
+        )
+    }
+
+    @ViewBuilder
+    private var routeDestination: some View {
+        switch route {
+        case .search:
+            SearchContentView()
+        case .title(let title):
+            TitleSearchView(title: title)
+        case .detail(let item, let episode):
+            DetailView(initial: item, alternatives: [item], initialEpisode: episode)
+        case .none:
+            EmptyView()
         }
     }
 
@@ -104,7 +132,7 @@ struct HomeView: View {
     }
 
     private var searchEntry: some View {
-        Button(action: { showSearch = true }) {
+        Button(action: { route = .search }) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 14, weight: .medium))
@@ -137,7 +165,7 @@ struct HomeView: View {
     // MARK: Hero
 
     private func heroCard(_ item: DoubanItem) -> some View {
-        NavigationLink(destination: TitleSearchView(title: item.title)) {
+        Button(action: { route = .title(item.title) }) {
             ZStack(alignment: .bottomLeading) {
                 RemoteImage(urlString: item.cover)
                     .frame(height: 224)
@@ -277,7 +305,7 @@ struct HomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 11) {
                     ForEach(movies.prefix(8)) { item in
-                        NavigationLink(destination: TitleSearchView(title: item.title)) {
+                        Button(action: { route = .title(item.title) }) {
                             PosterCard(
                                 title: item.title,
                                 subtitle: filter.id == "tv" ? "剧集" : "电影",
@@ -305,11 +333,7 @@ struct HomeView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(store.history.prefix(6)) { entry in
-                            NavigationLink(destination: DetailView(
-                                initial: entry.item,
-                                alternatives: [entry.item],
-                                initialEpisode: entry.episodeIndex
-                            )) {
+                            Button(action: { route = .detail(entry.item, entry.episodeIndex) }) {
                                 historyCard(entry)
                             }
                             .buttonStyle(PlainButtonStyle())
@@ -365,7 +389,7 @@ struct HomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 11) {
                     ForEach(shows.prefix(8)) { item in
-                        NavigationLink(destination: TitleSearchView(title: item.title)) {
+                        Button(action: { route = .title(item.title) }) {
                             PosterCard(
                                 title: item.title,
                                 subtitle: "剧集",
@@ -389,7 +413,7 @@ struct HomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 11) {
                     ForEach(highlights.prefix(8)) { item in
-                        NavigationLink(destination: TitleSearchView(title: item.title)) {
+                        Button(action: { route = .title(item.title) }) {
                             PosterCard(
                                 title: item.title,
                                 subtitle: "豆瓣 \(item.rating)",
