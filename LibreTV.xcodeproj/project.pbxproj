@@ -1,0 +1,207 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		87E452B7732AD704F625BAC0 /* LibreTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16ECC4640CF6A0E860166516 /* LibreTVApp.swift */; };
+		92E99D956151FDC75F89D872 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A9FC8AFFC98992A72AEBAC3 /* WebView.swift */; };
+		9CCBB9AB16CE7D156EC7A00B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29F116D616415FFFDA3E4845 /* ContentView.swift */; };
+		9FE27D0B07B4BA53A0DD0B75 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0DE30FE98FA6B0400B4D7C8E /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0DE30FE98FA6B0400B4D7C8E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		16ECC4640CF6A0E860166516 /* LibreTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreTVApp.swift; sourceTree = "<group>"; };
+		29F116D616415FFFDA3E4845 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		2E0ABABA721BDF136339BE56 /* LibreTV.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LibreTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		42AFD2F087FE34B7B636D091 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		4A9FC8AFFC98992A72AEBAC3 /* WebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		09CC800DF903B9EBD1F325D5 = {
+			isa = PBXGroup;
+			children = (
+				1604FABB12A24F50B8CFC267 /* LibreTV */,
+				7EC430737C326E0533E31DC4 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1604FABB12A24F50B8CFC267 /* LibreTV */ = {
+			isa = PBXGroup;
+			children = (
+				0DE30FE98FA6B0400B4D7C8E /* Assets.xcassets */,
+				29F116D616415FFFDA3E4845 /* ContentView.swift */,
+				42AFD2F087FE34B7B636D091 /* Info.plist */,
+				16ECC4640CF6A0E860166516 /* LibreTVApp.swift */,
+				4A9FC8AFFC98992A72AEBAC3 /* WebView.swift */,
+			);
+			path = LibreTV;
+			sourceTree = "<group>";
+		};
+		7EC430737C326E0533E31DC4 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2E0ABABA721BDF136339BE56 /* LibreTV.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		712F3639E74DFA737CCCBB57 /* LibreTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F048A7F50A61B7EFB1BE6455 /* Build configuration list for PBXNativeTarget "LibreTV" */;
+			buildPhases = (
+				828C1F0B5F3C16D452DF31A9 /* Sources */,
+				573F0DB2098A9BE1163D4CB2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LibreTV;
+			packageProductDependencies = (
+			);
+			productName = LibreTV;
+			productReference = 2E0ABABA721BDF136339BE56 /* LibreTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DF588C9B14ADE7C39B8739BB /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					712F3639E74DFA737CCCBB57 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = DB98FC80EB0130DA89CED95C /* Build configuration list for PBXProject "LibreTV" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 09CC800DF903B9EBD1F325D5;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7EC430737C326E0533E31DC4 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				712F3639E74DFA737CCCBB57 /* LibreTV */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		573F0DB2098A9BE1163D4CB2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9FE27D0B07B4BA53A0DD0B75 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		828C1F0B5F3C16D452DF31A9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9CCBB9AB16CE7D156EC7A00B /* ContentView.swift in Sources */,
+				87E452B7732AD704F625BAC0 /* LibreTVApp.swift in Sources */,
+				92E99D956151FDC75F89D872 /* WebView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		109372B94FF5396DA6CA6993 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_BITCODE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		22DDE9E3E7E85BB6FB14B662 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_BITCODE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		375291909046E61E56F0FAA5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = LibreTV/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = top.lab19.tv.ios;
+				PRODUCT_NAME = LibreTV;
+			};
+			name = Release;
+		};
+		908D07D45F21F9936B9DF3DC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = LibreTV/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = top.lab19.tv.ios;
+				PRODUCT_NAME = LibreTV;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		DB98FC80EB0130DA89CED95C /* Build configuration list for PBXProject "LibreTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				22DDE9E3E7E85BB6FB14B662 /* Debug */,
+				109372B94FF5396DA6CA6993 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F048A7F50A61B7EFB1BE6455 /* Build configuration list for PBXNativeTarget "LibreTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				908D07D45F21F9936B9DF3DC /* Debug */,
+				375291909046E61E56F0FAA5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = DF588C9B14ADE7C39B8739BB /* Project object */;
+}

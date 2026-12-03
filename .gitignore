@@ -1,0 +1,18 @@
+# Xcode
+build/
+build-device/
+dist/
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+*.xcworkspace
+xcuserdata/
+*.xccheckout
+*.xcscmblueprint
+DerivedData/
+
+# xcodegen 本地工具
+.tools/
+
+# macOS
+.DS_Store
+._*
