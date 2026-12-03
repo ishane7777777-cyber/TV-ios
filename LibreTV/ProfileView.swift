@@ -309,7 +309,7 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     BrandMark(size: 24)
-                    Text("LibreTV Native")
+                    Text("MyTV Native")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(Theme.text)
                     Spacer()

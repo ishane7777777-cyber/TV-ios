@@ -119,7 +119,7 @@ struct HomeView: View {
     private var header: some View {
         HStack(spacing: 10) {
             BrandMark(size: 27)
-            Text("LibreTV")
+            Text("MyTV")
                 .font(.system(size: 20, weight: .heavy))
                 .foregroundColor(Theme.text)
             Text("NATIVE")

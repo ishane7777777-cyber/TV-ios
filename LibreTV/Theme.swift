@@ -103,8 +103,8 @@ struct BrandMark: View {
                     RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
                         .stroke(Color.white.opacity(0.16), lineWidth: 1)
                 )
-            Text("L")
-                .font(.system(size: size * 0.66, weight: .black))
+            Text("My")
+                .font(.system(size: size * 0.44, weight: .black))
                 .italic()
                 .foregroundStyle(Theme.gradient)
         }
