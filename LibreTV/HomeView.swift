@@ -92,17 +92,6 @@ struct HomeView: View {
                 .tracking(2)
                 .foregroundColor(Theme.sub2)
             Spacer()
-            Button(action: { selection = 3 }) {
-                ZStack {
-                    Circle()
-                        .fill(Theme.gradientSoft)
-                        .frame(width: 34, height: 34)
-                    Image(systemName: "person.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Color(hex: 0xC9D7FF))
-                }
-                .overlay(Circle().stroke(Theme.lineStrong, lineWidth: 1))
-            }
         }
         .padding(.top, 6)
     }

@@ -12,7 +12,9 @@ struct SearchView: View {
 struct SearchContentView: View {
     var showsBackBar: Bool = true
 
+    @Environment(\.presentationMode) private var presentationMode
     @EnvironmentObject private var store: AppStore
+    @FocusState private var searchFocused: Bool
     @State private var query = ""
     @State private var groups: [SearchGroup] = []
     @State private var isSearching = false
@@ -67,18 +69,37 @@ struct SearchContentView: View {
                     .padding(.top, 14)
                     .padding(.bottom, 30)
                 }
+                .simultaneousGesture(
+                    TapGesture().onEnded { searchFocused = false }
+                )
             }
         }
-        .navigationBarHidden(!showsBackBar)
+        .navigationBarHidden(true)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("完成") { searchFocused = false }
+            }
+        }
+        .onDisappear { searchFocused = false }
     }
 
     // MARK: 搜索头
 
     private var searchHeader: some View {
         VStack(spacing: 12) {
-            HStack {
+            HStack(spacing: 8) {
+                if showsBackBar {
+                    Button(action: { presentationMode.wrappedValue.dismiss() }) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(Theme.text)
+                            .frame(width: 26, height: 32, alignment: .leading)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
                 Text("搜索")
                     .font(.system(size: 26, weight: .heavy))
                     .foregroundColor(Theme.text)
@@ -104,6 +125,7 @@ struct SearchContentView: View {
                         .autocapitalization(.none)
                         .disableAutocorrection(true)
                         .submitLabel(.search)
+                        .focused($searchFocused)
                         .onSubmit { runSearch(immediately: true) }
                     if !query.isEmpty {
                         Button(action: { query = ""; reset() }) {
@@ -122,14 +144,26 @@ struct SearchContentView: View {
                 )
                 .cornerRadius(14)
 
-                Button(action: { runSearch(immediately: true) }) {
+                Button(action: {
+                    if searchFocused {
+                        searchFocused = false
+                    } else {
+                        runSearch(immediately: true)
+                    }
+                }) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 12)
                             .fill(Theme.gradient)
-                            .frame(width: 46, height: 46)
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(Color(hex: 0x06121A))
+                            .frame(width: searchFocused ? 54 : 46, height: 46)
+                        if searchFocused {
+                            Text("取消")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(Color(hex: 0x06121A))
+                        } else {
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(Color(hex: 0x06121A))
+                        }
                     }
                 }
                 .buttonStyle(PlainButtonStyle())
@@ -164,6 +198,7 @@ struct SearchContentView: View {
                     ForEach(hotKeywords, id: \.self) { keyword in
                         Button(action: {
                             query = keyword
+                            searchFocused = false
                             runSearch(immediately: true)
                         }) {
                             Text(keyword)

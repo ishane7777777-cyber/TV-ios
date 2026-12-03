@@ -1,33 +1,117 @@
 import SwiftUI
-import AVKit
 import AVFoundation
 import Combine
+import UIKit
 
-final class PlayerEngine: ObservableObject {
-    let player: AVPlayer
-    private let startAt: Double
+// MARK: - 横竖屏控制
 
-    init(url: URL?, startAt: Double) {
-        self.startAt = startAt
-        if let url = url {
-            player = AVPlayer(url: url)
-        } else {
-            player = AVPlayer()
+enum OrientationLock {
+    static var allowsLandscape = false
+}
+
+enum OrientationHelper {
+    /// 进入横屏全屏
+    static func enterLandscape() {
+        OrientationLock.allowsLandscape = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            UIDevice.current.setValue(UIInterfaceOrientation.landscapeRight.rawValue, forKey: "orientation")
+            UIViewController.attemptRotationToDeviceOrientation()
         }
-        player.allowsExternalPlayback = true
-        player.usesExternalPlaybackWhileExternalScreenIsActive = true
     }
 
-    func play() {
-        player.play()
+    /// 退出全屏，恢复竖屏
+    static func exitToPortrait() {
+        OrientationLock.allowsLandscape = false
+        UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation")
+        UIViewController.attemptRotationToDeviceOrientation()
+    }
+}
+
+// MARK: - 播放引擎
+
+final class PlayerEngine: ObservableObject {
+    let player = AVPlayer()
+
+    @Published private(set) var currentTime: Double = 0
+    @Published private(set) var duration: Double = 0
+    @Published private(set) var isPlaying = false
+    @Published var volume: Double = 1 {
+        didSet { player.volume = Float(volume) }
+    }
+
+    @Published private(set) var title: String = ""
+    @Published private(set) var episodeLabel: String = ""
+    @Published private(set) var hasPrev = false
+    @Published private(set) var hasNext = false
+
+    private var timeObserver: Any?
+
+    init() {
+        player.actionAtItemEnd = .pause
+        player.volume = 1
+        let interval = CMTime(seconds: 0.4, preferredTimescale: 600)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            guard let self = self else { return }
+            let seconds = time.seconds
+            self.currentTime = (seconds.isFinite && seconds > 0) ? seconds : 0
+            let total = self.player.currentItem?.duration.seconds ?? 0
+            self.duration = (total.isFinite && total > 0) ? total : 0
+            let playing = self.player.rate > 0
+            if playing != self.isPlaying { self.isPlaying = playing }
+        }
+    }
+
+    deinit {
+        if let timeObserver = timeObserver {
+            player.removeTimeObserver(timeObserver)
+        }
+    }
+
+    func load(url: URL, startAt: Double, title: String, episodeLabel: String, hasPrev: Bool, hasNext: Bool) {
+        self.title = title
+        self.episodeLabel = episodeLabel
+        self.hasPrev = hasPrev
+        self.hasNext = hasNext
+
+        let item = AVPlayerItem(url: url)
+        player.replaceCurrentItem(with: item)
         if startAt > 5 {
             let target = CMTime(seconds: startAt, preferredTimescale: 600)
             player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         }
+        player.play()
+        isPlaying = true
+        currentTime = max(0, startAt)
+        duration = 0
+    }
+
+    func play() {
+        player.play()
+        isPlaying = true
     }
 
     func pause() {
         player.pause()
+        isPlaying = false
+    }
+
+    func toggle() {
+        if isPlaying { pause() } else { play() }
+    }
+
+    func seek(to seconds: Double) {
+        guard seconds.isFinite else { return }
+        let target = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
+        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+        currentTime = max(0, seconds)
+    }
+
+    func stop() {
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        isPlaying = false
+        currentTime = 0
+        duration = 0
     }
 
     func snapshot() -> (progress: Double, duration: Double) {
@@ -39,111 +123,222 @@ final class PlayerEngine: ObservableObject {
     }
 }
 
-struct PlayerScreen: View {
-    @EnvironmentObject private var store: AppStore
-    @Environment(\.presentationMode) private var presentationMode
+// MARK: - 视频画面
 
-    let item: SearchItem
-    let episode: Episode
-    @StateObject private var engine: PlayerEngine
-    @State private var showChrome = true
+final class PlayerLayerView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
 
-    private let timer = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
+struct VideoSurface: UIViewRepresentable {
+    let player: AVPlayer
 
-    init(item: SearchItem, episode: Episode, startAt: Double) {
-        self.item = item
-        self.episode = episode
-        _engine = StateObject(wrappedValue: PlayerEngine(
-            url: URL(string: episode.url),
-            startAt: startAt
-        ))
+    func makeUIView(context: Context) -> PlayerLayerView {
+        let view = PlayerLayerView()
+        view.backgroundColor = .black
+        view.playerLayer.videoGravity = .resizeAspect
+        view.playerLayer.player = player
+        return view
     }
+
+    func updateUIView(_ uiView: PlayerLayerView, context: Context) {
+        if uiView.playerLayer.player !== player {
+            uiView.playerLayer.player = player
+        }
+    }
+}
+
+// MARK: - 播放窗口（内嵌 / 全屏共用）
+
+struct PlayerPane: View {
+    @ObservedObject var engine: PlayerEngine
+    var isFullscreen = false
+    var onClose: (() -> Void)? = nil
+    var onToggleFullscreen: () -> Void = {}
+    var onPrev: (() -> Void)? = nil
+    var onNext: (() -> Void)? = nil
+
+    @State private var dragValue: Double? = nil
+
+    var body: some View {
+        ZStack {
+            Color.black
+            VideoSurface(player: engine.player)
+
+            VStack(spacing: 0) {
+                if isFullscreen {
+                    topBar
+                }
+                Spacer(minLength: 0)
+                controlBar
+            }
+        }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            if let onClose = onClose {
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(width: 32, height: 32)
+                        .background(Color.black.opacity(0.45))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(engine.title.isEmpty ? "正在播放" : engine.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                Text(engine.episodeLabel)
+                    .font(.system(size: 9))
+                    .foregroundColor(.white.opacity(0.6))
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 0)
+
+            if isFullscreen, let onClose = onClose {
+                Button(action: onClose) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "list.bullet")
+                            .font(.system(size: 10, weight: .bold))
+                        Text("选集")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Color.white.opacity(0.14))
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            LinearGradient(colors: [Color.black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
+        )
+    }
+
+    private var controlBar: some View {
+        VStack(spacing: 4) {
+            Slider(
+                value: Binding(
+                    get: { dragValue ?? engine.currentTime },
+                    set: { dragValue = $0 }
+                ),
+                in: 0...max(engine.duration, 1),
+                onEditingChanged: { editing in
+                    if !editing, let value = dragValue {
+                        engine.seek(to: value)
+                        dragValue = nil
+                    }
+                }
+            )
+            .accentColor(Theme.cyan)
+
+            HStack(spacing: 8) {
+                iconButton(engine.isPlaying ? "pause.fill" : "play.fill") {
+                    engine.toggle()
+                }
+
+                iconButton("backward.end.fill", enabled: engine.hasPrev) {
+                    onPrev?()
+                }
+
+                iconButton("forward.end.fill", enabled: engine.hasNext) {
+                    onNext?()
+                }
+
+                Text("\(format(engine.currentTime)) / \(format(engine.duration))")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundColor(.white.opacity(0.75))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Spacer(minLength: 4)
+
+                Image(systemName: volumeIcon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.75))
+
+                Slider(value: $engine.volume, in: 0...1)
+                    .frame(width: 50)
+                    .accentColor(Theme.cyan)
+
+                iconButton(isFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
+                    onToggleFullscreen()
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+        .background(
+            LinearGradient(colors: [.clear, Color.black.opacity(0.82)], startPoint: .top, endPoint: .bottom)
+        )
+    }
+
+    private func iconButton(_ name: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: name)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(enabled ? .white : .white.opacity(0.28))
+                .frame(width: 30, height: 30)
+        }
+        .buttonStyle(PlainButtonStyle())
+        .disabled(!enabled)
+    }
+
+    private var volumeIcon: String {
+        if engine.volume <= 0.01 { return "speaker.slash.fill" }
+        if engine.volume < 0.4 { return "speaker.wave.1.fill" }
+        if engine.volume < 0.8 { return "speaker.wave.2.fill" }
+        return "speaker.wave.3.fill"
+    }
+
+    private func format(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds > 0 else { return "00:00" }
+        let total = Int(seconds)
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, secs)
+        }
+        return String(format: "%02d:%02d", minutes, secs)
+    }
+}
+
+// MARK: - 横屏全屏播放
+
+struct FullscreenPlayerView: View {
+    @ObservedObject var engine: PlayerEngine
+    var onPrev: () -> Void
+    var onNext: () -> Void
+    var onClose: () -> Void
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            VideoPlayer(player: engine.player)
-                .ignoresSafeArea()
-                .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { showChrome.toggle() } }
-
-            if showChrome {
-                VStack {
-                    HStack(spacing: 12) {
-                        Button(action: close) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundColor(.white)
-                                .frame(width: 36, height: 36)
-                                .background(Color.black.opacity(0.55))
-                                .clipShape(Circle())
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.name)
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(.white)
-                                .lineLimit(1)
-                            Text("\(episode.title) · \(item.sourceName)")
-                                .font(.system(size: 10))
-                                .foregroundColor(Color.white.opacity(0.65))
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
-
-                    Spacer()
-
-                    HStack {
-                        Text("HLS 直连播放")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(Color.white.opacity(0.55))
-                        Spacer()
-                        Text("每 15 秒自动记录进度")
-                            .font(.system(size: 10))
-                            .foregroundColor(Color.white.opacity(0.45))
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 26)
-                }
-                .background(
-                    VStack {
-                        LinearGradient(colors: [Color.black.opacity(0.65), .clear], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 130)
-                        Spacer()
-                        LinearGradient(colors: [.clear, Color.black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 100)
-                    }
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                )
-            }
+            PlayerPane(
+                engine: engine,
+                isFullscreen: true,
+                onClose: onClose,
+                onToggleFullscreen: onClose,
+                onPrev: onPrev,
+                onNext: onNext
+            )
         }
         .statusBar(hidden: true)
-        .onAppear {
-            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-            try? AVAudioSession.sharedInstance().setActive(true)
-            engine.play()
-        }
-        .onDisappear { saveProgress() }
-        .onReceive(timer) { _ in saveProgress() }
-    }
-
-    private func saveProgress() {
-        let snap = engine.snapshot()
-        guard snap.duration > 0 else { return }
-        store.recordProgress(
-            item: item,
-            episodeIndex: episode.index,
-            progress: snap.progress,
-            duration: snap.duration
-        )
-    }
-
-    private func close() {
-        engine.pause()
-        saveProgress()
-        presentationMode.wrappedValue.dismiss()
+        .preferredColorScheme(.dark)
+        .onAppear { OrientationHelper.enterLandscape() }
     }
 }

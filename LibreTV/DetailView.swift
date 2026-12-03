@@ -1,4 +1,6 @@
 import SwiftUI
+import AVFoundation
+import Combine
 
 struct DetailView: View {
     @EnvironmentObject private var store: AppStore
@@ -12,8 +14,11 @@ struct DetailView: View {
     @State private var errorMessage: String?
     @State private var selectedEpisode: Int
     @State private var expanded = false
-    @State private var showPlayer = false
-    @State private var playEpisode = 0
+    @StateObject private var engine = PlayerEngine()
+    @State private var playingIndex: Int?
+    @State private var isFullscreen = false
+
+    private let progressTimer = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
 
     init(initial: SearchItem, alternatives: [SearchItem], initialEpisode: Int? = nil) {
         self.initial = initial
@@ -37,33 +42,40 @@ struct DetailView: View {
     var body: some View {
         ZStack(alignment: .top) {
             AppBackground()
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 20) {
-                    heroBlock
-                    infoBlock
-                    if isLoading {
-                        LoadingStateView(text: "正在获取播放地址")
-                    } else if let error = errorMessage {
-                        MessageStateView(
-                            icon: "exclamationmark.triangle",
-                            title: "详情加载失败",
-                            message: error,
-                            actionTitle: "重试",
-                            action: { Task { await loadDetail() } }
-                        )
-                    } else {
-                        sourcePicker
-                        episodeSection
-                        synopsisBlock
-                        castBlock
-                    }
-                    Text("片源来自 \(currentItem.sourceName)，本应用仅聚合公开接口")
-                        .font(.system(size: 10))
-                        .foregroundColor(Theme.sub2)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 4)
+            VStack(spacing: 0) {
+                if playingEpisode != nil {
+                    playerArea
                 }
-                .padding(.bottom, 24)
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if playingEpisode == nil {
+                            heroBlock
+                        }
+                        infoBlock
+                        if isLoading {
+                            LoadingStateView(text: "正在获取播放地址")
+                        } else if let error = errorMessage {
+                            MessageStateView(
+                                icon: "exclamationmark.triangle",
+                                title: "详情加载失败",
+                                message: error,
+                                actionTitle: "重试",
+                                action: { Task { await loadDetail() } }
+                            )
+                        } else {
+                            sourcePicker
+                            episodeSection
+                            synopsisBlock
+                            castBlock
+                        }
+                        Text("片源来自 \(currentItem.sourceName)，本应用仅聚合公开接口")
+                            .font(.system(size: 10))
+                            .foregroundColor(Theme.sub2)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 4)
+                    }
+                    .padding(.bottom, 24)
+                }
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -80,15 +92,55 @@ struct DetailView: View {
             bottomBar
         }
         .task { await loadDetail() }
-        .fullScreenCover(isPresented: $showPlayer) {
-            if let episode = episodes.first(where: { $0.index == playEpisode }) {
-                PlayerScreen(
-                    item: currentItem,
-                    episode: episode,
-                    startAt: startPosition(for: episode.index)
-                )
+        .onDisappear {
+            guard !isFullscreen else { return }
+            saveProgress()
+            engine.pause()
+        }
+        .onReceive(progressTimer) { _ in
+            saveProgress()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { note in
+            guard let finished = note.object as? AVPlayerItem,
+                  finished === engine.player.currentItem else { return }
+            if hasNextEpisode {
+                playNext()
+            } else {
+                saveProgress()
             }
         }
+        .fullScreenCover(isPresented: $isFullscreen, onDismiss: {
+            OrientationHelper.exitToPortrait()
+        }) {
+            FullscreenPlayerView(
+                engine: engine,
+                onPrev: { playPrev() },
+                onNext: { playNext() },
+                onClose: { isFullscreen = false }
+            )
+        }
+    }
+
+    // MARK: 顶部播放区
+
+    private var playerArea: some View {
+        PlayerPane(
+            engine: engine,
+            isFullscreen: false,
+            onClose: nil,
+            onToggleFullscreen: { isFullscreen = true },
+            onPrev: { playPrev() },
+            onNext: { playNext() }
+        )
+        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Theme.line, lineWidth: 1)
+        )
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
     }
 
     // MARK: 头图
@@ -164,8 +216,7 @@ struct DetailView: View {
                 icon: "play.fill"
             ) {
                 guard !episodes.isEmpty else { return }
-                playEpisode = selectedEpisode
-                showPlayer = true
+                startPlayback(selectedEpisode)
             }
             .opacity(episodes.isEmpty ? 0.45 : 1)
 
@@ -225,6 +276,9 @@ struct DetailView: View {
                     ForEach(alternatives) { item in
                         Button(action: {
                             guard item.sourceKey != selectedSourceKey else { return }
+                            saveProgress()
+                            engine.stop()
+                            playingIndex = nil
                             selectedSourceKey = item.sourceKey
                             Task { await loadDetail() }
                         }) {
@@ -293,21 +347,17 @@ struct DetailView: View {
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
                     ForEach(episodes) { episode in
-                        Button(action: {
-                            selectedEpisode = episode.index
-                            playEpisode = episode.index
-                            showPlayer = true
-                        }) {
+                        Button(action: { startPlayback(episode.index) }) {
                             VStack(spacing: 2) {
                                 Text(String(format: "%02d", episode.index + 1))
                                     .font(.system(size: 12, weight: .bold))
-                                    .foregroundColor(episode.index == selectedEpisode ? Color(hex: 0x06121A) : Theme.text)
+                                    .foregroundColor(episode.index == activeEpisodeIndex ? Color(hex: 0x06121A) : Theme.text)
                             }
                             .frame(maxWidth: .infinity)
                             .frame(height: 38)
                             .background(
                                 Group {
-                                    if episode.index == selectedEpisode {
+                                    if episode.index == activeEpisodeIndex {
                                         Theme.gradient
                                     } else {
                                         Theme.card
@@ -316,7 +366,7 @@ struct DetailView: View {
                             )
                             .overlay(
                                 RoundedRectangle(cornerRadius: 9)
-                                    .stroke(episode.index == selectedEpisode ? Color.clear : Theme.line, lineWidth: 1)
+                                    .stroke(episode.index == activeEpisodeIndex ? Color.clear : Theme.line, lineWidth: 1)
                             )
                             .cornerRadius(9)
                         }
@@ -408,8 +458,7 @@ struct DetailView: View {
 
             PrimaryActionButton(title: episodes.isEmpty ? "暂无可用剧集" : playTitle) {
                 guard !episodes.isEmpty else { return }
-                playEpisode = selectedEpisode
-                showPlayer = true
+                startPlayback(selectedEpisode)
             }
             .opacity(episodes.isEmpty ? 0.5 : 1)
         }
@@ -419,6 +468,71 @@ struct DetailView: View {
         .background(
             Theme.bg.opacity(0.94)
                 .overlay(Rectangle().fill(Theme.line).frame(height: 0.5), alignment: .top)
+        )
+    }
+
+    // MARK: 播放控制
+
+    private var playingEpisode: Episode? {
+        guard let index = playingIndex else { return nil }
+        return episodes.first { $0.index == index }
+    }
+
+    private var activeEpisodeIndex: Int {
+        playingIndex ?? selectedEpisode
+    }
+
+    private var hasNextEpisode: Bool {
+        guard let index = playingIndex else { return false }
+        return episodes.contains { $0.index > index }
+    }
+
+    private func startPlayback(_ index: Int) {
+        if playingIndex == index {
+            engine.toggle()
+            return
+        }
+        guard let episode = episodes.first(where: { $0.index == index }),
+              let url = URL(string: episode.url) else { return }
+
+        saveProgress()
+        selectedEpisode = index
+        playingIndex = index
+
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+
+        engine.load(
+            url: url,
+            startAt: startPosition(for: index),
+            title: currentItem.name,
+            episodeLabel: "\(episode.title) · \(currentItem.sourceName)",
+            hasPrev: episodes.contains { $0.index < index },
+            hasNext: episodes.contains { $0.index > index }
+        )
+    }
+
+    private func playPrev() {
+        guard let index = playingIndex,
+              let prev = episodes.last(where: { $0.index < index }) else { return }
+        startPlayback(prev.index)
+    }
+
+    private func playNext() {
+        guard let index = playingIndex,
+              let next = episodes.first(where: { $0.index > index }) else { return }
+        startPlayback(next.index)
+    }
+
+    private func saveProgress() {
+        guard let index = playingIndex else { return }
+        let snap = engine.snapshot()
+        guard snap.duration > 0 else { return }
+        store.recordProgress(
+            item: currentItem,
+            episodeIndex: index,
+            progress: snap.progress,
+            duration: snap.duration
         )
     }
 
