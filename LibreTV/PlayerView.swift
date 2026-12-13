@@ -177,11 +177,17 @@ struct PlayerPane: View {
     var onNext: (() -> Void)? = nil
 
     @State private var dragValue: Double? = nil
+    @State private var controlsVisible = true
+    @State private var hideTask: DispatchWorkItem?
 
     var body: some View {
         ZStack {
             Color.black
             VideoSurface(player: engine.player)
+
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { toggleControls() }
 
             VStack(spacing: 0) {
                 if isFullscreen {
@@ -190,6 +196,38 @@ struct PlayerPane: View {
                 Spacer(minLength: 0)
                 controlBar
             }
+            .opacity(controlsVisible ? 1 : 0)
+            .allowsHitTesting(controlsVisible)
+        }
+        .onAppear { scheduleAutoHide() }
+        .onDisappear { cancelAutoHide() }
+    }
+
+    // MARK: 控制条自动隐藏
+
+    private func scheduleAutoHide() {
+        cancelAutoHide()
+        let task = DispatchWorkItem {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                controlsVisible = false
+            }
+        }
+        hideTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5, execute: task)
+    }
+
+    private func cancelAutoHide() {
+        hideTask?.cancel()
+        hideTask = nil
+    }
+
+    private func toggleControls() {
+        if controlsVisible {
+            cancelAutoHide()
+            withAnimation(.easeInOut(duration: 0.25)) { controlsVisible = false }
+        } else {
+            withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = true }
+            scheduleAutoHide()
         }
     }
 
@@ -253,9 +291,14 @@ struct PlayerPane: View {
                 ),
                 in: 0...max(engine.duration, 1),
                 onEditingChanged: { editing in
-                    if !editing, let value = dragValue {
-                        engine.seek(to: value)
-                        dragValue = nil
+                    if editing {
+                        cancelAutoHide()
+                    } else {
+                        if let value = dragValue {
+                            engine.seek(to: value)
+                            dragValue = nil
+                        }
+                        scheduleAutoHide()
                     }
                 }
             )
@@ -288,7 +331,9 @@ struct PlayerPane: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(.white.opacity(0.75))
 
-                Slider(value: $engine.volume, in: 0...1)
+                Slider(value: $engine.volume, in: 0...1, onEditingChanged: { editing in
+                    if editing { cancelAutoHide() } else { scheduleAutoHide() }
+                })
                     .frame(width: 44)
                     .accentColor(Theme.cyan)
 
