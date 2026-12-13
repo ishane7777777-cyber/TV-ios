@@ -115,6 +115,20 @@ struct DiscoverView: View {
         HStack(spacing: 8) {
             typeButton(title: "电影", value: "movie")
             typeButton(title: "剧集", value: "tv")
+            NavigationLink(destination: DramaView()) {
+                Text("短剧")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(Theme.sub)
+                    .padding(.horizontal, 18)
+                    .frame(height: 36)
+                    .background(Color.clear)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11)
+                            .stroke(Theme.line, lineWidth: 1)
+                    )
+                    .cornerRadius(11)
+            }
+            .buttonStyle(PlainButtonStyle())
             Spacer()
         }
     }

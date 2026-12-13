@@ -112,6 +112,62 @@ final class APIClient {
         }
     }
 
+    // MARK: 短剧分类（直连源站 Apple CMS 分类接口）
+
+    func dramaList(source: SourceConfig, page: Int) async throws -> [SearchItem] {
+        let base = source.url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let baseURL = URL(string: base) else { throw APIError.invalidURL }
+
+        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "ac", value: "list")]
+        guard let listURL = components?.url else { throw APIError.invalidURL }
+        var listRequest = URLRequest(url: listURL)
+        listRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+        listRequest.setValue("okhttp/4.9.0", forHTTPHeaderField: "User-Agent")
+        let listData = try await perform(listRequest)
+        guard let listRoot = try JSONSerialization.jsonObject(with: listData) as? [String: Any],
+              let classes = listRoot["class"] as? [[String: Any]],
+              let dramaClass = classes.first(where: { ($0["type_name"] as? String) == "短剧" }),
+              let typeId = dramaClass["type_id"] else {
+            throw APIError.empty("该源没有短剧分类")
+        }
+
+        components?.queryItems = [
+            URLQueryItem(name: "ac", value: "videolist"),
+            URLQueryItem(name: "t", value: Self.stringValue(typeId)),
+            URLQueryItem(name: "pg", value: String(page))
+        ]
+        guard let videoURL = components?.url else { throw APIError.invalidURL }
+        var videoRequest = URLRequest(url: videoURL)
+        videoRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+        videoRequest.setValue("okhttp/4.9.0", forHTTPHeaderField: "User-Agent")
+        let videoData = try await perform(videoRequest)
+        guard let videoRoot = try JSONSerialization.jsonObject(with: videoData) as? [String: Any],
+              let list = videoRoot["list"] as? [[String: Any]] else {
+            return []
+        }
+        return list.map { item in
+            SearchItem(
+                sourceKey: source.key,
+                sourceName: source.name,
+                vodId: Self.stringValue(item["vod_id"]),
+                name: (item["vod_name"] as? String) ?? "",
+                pic: item["vod_pic"] as? String,
+                typeName: Self.stringValue(item["type_name"]),
+                year: Self.stringValue(item["vod_year"]),
+                area: Self.stringValue(item["vod_area"]),
+                remarks: Self.stringValue(item["vod_remarks"])
+            )
+        }
+    }
+
+    private static func stringValue(_ value: Any?) -> String {
+        guard let value = value else { return "" }
+        if let s = value as? String { return s }
+        if let n = value as? NSNumber { return n.stringValue }
+        return String(describing: value)
+    }
+
     // MARK: 豆瓣推荐
 
     /// 剧集接口在部分环境下会返回空列表，这里自动回退到 movie 类型下的剧集标签。
