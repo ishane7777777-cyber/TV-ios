@@ -15,7 +15,6 @@ struct FeedFilter: Identifiable, Hashable {
 }
 
 private enum HomeRoute: Hashable {
-    case search
     case title(String)
     case detail(SearchItem, Int)
 }
@@ -32,59 +31,74 @@ struct HomeView: View {
     @State private var errorMessage: String?
     @State private var loadToken = UUID()
     @State private var route: HomeRoute?
+    @State private var showSearch = false
 
     var body: some View {
         NavigationView {
             ZStack {
                 AppBackground()
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 22) {
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 12) {
                         header
                         searchEntry
-
-                        if isLoading && movies.isEmpty {
-                            LoadingStateView(text: "正在准备今日片单")
-                                .padding(.top, 40)
-                        } else if let error = errorMessage, movies.isEmpty {
-                            MessageStateView(
-                                icon: "wifi.exclamationmark",
-                                title: "内容加载失败",
-                                message: error,
-                                actionTitle: "重新加载",
-                                action: { Task { await load() } }
-                            )
-                        } else {
-                            if let hero = movies.first {
-                                heroCard(hero)
-                            }
-                            filterRow
-                            if !movies.isEmpty {
-                                genreRow
-                            }
-                            continueRow
-                            if !shows.isEmpty {
-                                showRow
-                            }
-                            if !highlights.isEmpty {
-                                highlightRow
-                            }
-                            footNote
-                        }
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 8)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 12)
+
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 22) {
+                            if isLoading && movies.isEmpty {
+                                LoadingStateView(text: "正在准备今日片单")
+                                    .padding(.top, 40)
+                            } else if let error = errorMessage, movies.isEmpty {
+                                MessageStateView(
+                                    icon: "wifi.exclamationmark",
+                                    title: "内容加载失败",
+                                    message: error,
+                                    actionTitle: "重新加载",
+                                    action: { Task { await load() } }
+                                )
+                            } else {
+                                if let hero = movies.first {
+                                    heroCard(hero)
+                                }
+                                filterRow
+                                if !movies.isEmpty {
+                                    genreRow
+                                }
+                                continueRow
+                                if !shows.isEmpty {
+                                    showRow
+                                }
+                                if !highlights.isEmpty {
+                                    highlightRow
+                                }
+                                footNote
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 28)
+                    }
+                    .refreshable { await load() }
                 }
-                .refreshable { await load() }
 
                 NavigationLink(destination: routeDestination, isActive: routeBinding) {
                     EmptyView()
                 }
+                .frame(width: 0, height: 0)
                 .hidden()
             }
             .navigationBarHidden(true)
         }
         .navigationViewStyle(StackNavigationViewStyle())
+        .fullScreenCover(isPresented: $showSearch) {
+            NavigationView {
+                SearchContentView(autoFocus: true)
+            }
+            .navigationViewStyle(StackNavigationViewStyle())
+            .preferredColorScheme(.dark)
+        }
         .task { await load() }
         .onChange(of: filter) { _ in
             Task { await reloadSelected() }
@@ -103,8 +117,6 @@ struct HomeView: View {
     @ViewBuilder
     private var routeDestination: some View {
         switch route {
-        case .search:
-            SearchContentView()
         case .title(let title):
             TitleSearchView(title: title)
         case .detail(let item, let episode):
@@ -132,7 +144,7 @@ struct HomeView: View {
     }
 
     private var searchEntry: some View {
-        Button(action: { route = .search }) {
+        Button(action: { showSearch = true }) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 14, weight: .medium))

@@ -11,6 +11,7 @@ struct SearchView: View {
 
 struct SearchContentView: View {
     var showsBackBar: Bool = true
+    var autoFocus: Bool = false
 
     @Environment(\.presentationMode) private var presentationMode
     @EnvironmentObject private var store: AppStore
@@ -84,6 +85,12 @@ struct SearchContentView: View {
             }
         }
         .onDisappear { searchFocused = false }
+        .onAppear {
+            guard autoFocus else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                searchFocused = true
+            }
+        }
     }
 
     // MARK: 搜索头
