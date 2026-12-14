@@ -41,8 +41,13 @@ enum Theme {
         } else {
             tab.backgroundEffect = UIBlurEffect(style: .dark)
         }
-        tab.shadowColor = UIColor.white.withAlphaComponent(0.10)
-        tab.shadowOffset = CGSize(width: 0, height: -0.5)
+        // 顶部高光细线：UITabBarAppearance 没有 shadowOffset 属性，改用 shadowImage 铺一条 0.5pt 横线
+        let hairline = UIColor.white.withAlphaComponent(0.10)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 0.5))
+        tab.shadowImage = renderer.image { context in
+            hairline.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1, height: 0.5))
+        }
         let idle = UIColor(red: 0.373, green: 0.420, blue: 0.494, alpha: 1)
         let active = UIColor(red: 0.133, green: 0.827, blue: 0.933, alpha: 1)
         var item = tab.stackedLayoutAppearance

@@ -73,7 +73,7 @@ struct DiscoverView: View {
                 searchFocused = true
             }
         }
-        .onChange(of: store.focusDiscoverSearch) { _, focus in
+        .onChange(of: store.focusDiscoverSearch) { focus in
             if focus {
                 store.focusDiscoverSearch = false
                 searchFocused = true
