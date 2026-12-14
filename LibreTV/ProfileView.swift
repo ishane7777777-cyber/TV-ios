@@ -44,15 +44,65 @@ struct ProfileView: View {
     private var header: some View {
         HStack(spacing: 14) {
             ZStack {
+                // 深空玻璃底
                 RoundedRectangle(cornerRadius: 20)
-                    .fill(Theme.gradient)
-                    .frame(width: 62, height: 62)
-                Text("L")
-                    .font(.system(size: 28, weight: .black))
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(hex: 0x1B2740), Color(hex: 0x0D1424), Color(hex: 0x050810)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+
+                // 左上青色氛围光
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(
+                        RadialGradient(
+                            gradient: Gradient(colors: [Theme.cyan.opacity(0.30), Color.clear]),
+                            center: .topLeading,
+                            startRadius: 0,
+                            endRadius: 72
+                        )
+                    )
+
+                // 右下粉色氛围光
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(
+                        RadialGradient(
+                            gradient: Gradient(colors: [Theme.pink.opacity(0.24), Color.clear]),
+                            center: .bottomTrailing,
+                            startRadius: 0,
+                            endRadius: 80
+                        )
+                    )
+
+                // 顶部玻璃高光
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.14), Color.clear],
+                            startPoint: .top,
+                            endPoint: .center
+                        )
+                    )
+
+                Text("7")
+                    .font(.system(size: 32, weight: .black))
                     .italic()
-                    .foregroundColor(Color(hex: 0x06121A))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Color.white, Color(hex: 0xA8F8FF), Theme.violet],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
             }
-            .shadow(color: Theme.violet.opacity(0.4), radius: 18, x: 0, y: 8)
+            .frame(width: 62, height: 62)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20)
+                    .stroke(Color.white.opacity(0.16), lineWidth: 1)
+            )
+            .shadow(color: Theme.violet.opacity(0.45), radius: 18, x: 0, y: 8)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("我的空间")
