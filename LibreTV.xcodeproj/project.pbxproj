@@ -15,7 +15,7 @@
 		A30000000000000000000003 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000003 /* Components.swift */; };
 		A40000000000000000000004 /* DetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000004 /* DetailView.swift */; };
 		A50000000000000000000005 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000005 /* DiscoverView.swift */; };
-		AD000000000000000000000D /* DramaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD000000000000000000000D /* DramaView.swift */; };
+		AE000000000000000000000E /* LatestFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE000000000000000000000E /* LatestFeed.swift */; };
 		A60000000000000000000006 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000006 /* HomeView.swift */; };
 		A70000000000000000000007 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F70000000000000000000007 /* Models.swift */; };
 		A80000000000000000000008 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80000000000000000000008 /* PlayerView.swift */; };
@@ -36,7 +36,7 @@
 		F30000000000000000000003 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		F40000000000000000000004 /* DetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailView.swift; sourceTree = "<group>"; };
 		F50000000000000000000005 /* DiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverView.swift; sourceTree = "<group>"; };
-		FD000000000000000000000D /* DramaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DramaView.swift; sourceTree = "<group>"; };
+		FE000000000000000000000E /* LatestFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LatestFeed.swift; sourceTree = "<group>"; };
 		F60000000000000000000006 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		F70000000000000000000007 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		F80000000000000000000008 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
@@ -65,7 +65,7 @@
 				29F116D616415FFFDA3E4845 /* ContentView.swift */,
 				F40000000000000000000004 /* DetailView.swift */,
 				F50000000000000000000005 /* DiscoverView.swift */,
-				FD000000000000000000000D /* DramaView.swift */,
+				FE000000000000000000000E /* LatestFeed.swift */,
 				F60000000000000000000006 /* HomeView.swift */,
 				42AFD2F087FE34B7B636D091 /* Info.plist */,
 				16ECC4640CF6A0E860166516 /* LibreTVApp.swift */,
@@ -164,7 +164,7 @@
 				A30000000000000000000003 /* Components.swift in Sources */,
 				A40000000000000000000004 /* DetailView.swift in Sources */,
 				A50000000000000000000005 /* DiscoverView.swift in Sources */,
-				AD000000000000000000000D /* DramaView.swift in Sources */,
+				AE000000000000000000000E /* LatestFeed.swift in Sources */,
 				A60000000000000000000006 /* HomeView.swift in Sources */,
 				A70000000000000000000007 /* Models.swift in Sources */,
 				A80000000000000000000008 /* PlayerView.swift in Sources */,
