@@ -112,53 +112,53 @@ final class APIClient {
         }
     }
 
-    // MARK: 短剧分类（直连源站 Apple CMS 分类接口）
+    // MARK: 采集源最近上新（直连 Apple CMS videolist）
 
-    func dramaList(source: SourceConfig, page: Int) async throws -> [SearchItem] {
+    /// 直连采集源 `?ac=videolist&pg=N`，默认按 vod_addtime 倒序，即各站实时上新。
+    func fetchLatest(source: SourceConfig, page: Int = 1, filterAdult: Bool = true) async throws -> [SearchItem] {
         let base = source.url.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let baseURL = URL(string: base) else { throw APIError.invalidURL }
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !base.isEmpty, let baseURL = URL(string: base) else { throw APIError.invalidURL }
 
         var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
-        components?.queryItems = [URLQueryItem(name: "ac", value: "list")]
-        guard let listURL = components?.url else { throw APIError.invalidURL }
-        var listRequest = URLRequest(url: listURL)
-        listRequest.setValue("application/json", forHTTPHeaderField: "Accept")
-        listRequest.setValue("okhttp/4.9.0", forHTTPHeaderField: "User-Agent")
-        let listData = try await perform(listRequest)
-        guard let listRoot = try JSONSerialization.jsonObject(with: listData) as? [String: Any],
-              let classes = listRoot["class"] as? [[String: Any]],
-              let dramaClass = classes.first(where: { ($0["type_name"] as? String) == "短剧" }),
-              let typeId = dramaClass["type_id"] else {
-            throw APIError.empty("该源没有短剧分类")
-        }
-
         components?.queryItems = [
             URLQueryItem(name: "ac", value: "videolist"),
-            URLQueryItem(name: "t", value: Self.stringValue(typeId)),
             URLQueryItem(name: "pg", value: String(page))
         ]
-        guard let videoURL = components?.url else { throw APIError.invalidURL }
-        var videoRequest = URLRequest(url: videoURL)
-        videoRequest.setValue("application/json", forHTTPHeaderField: "Accept")
-        videoRequest.setValue("okhttp/4.9.0", forHTTPHeaderField: "User-Agent")
-        let videoData = try await perform(videoRequest)
-        guard let videoRoot = try JSONSerialization.jsonObject(with: videoData) as? [String: Any],
-              let list = videoRoot["list"] as? [[String: Any]] else {
+        guard let url = components?.url else { throw APIError.invalidURL }
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("okhttp/4.9.0", forHTTPHeaderField: "User-Agent")
+
+        let data = try await perform(request)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = root["list"] as? [[String: Any]] else {
             return []
         }
-        return list.map { item in
-            SearchItem(
+        return list.compactMap { item in
+            let name = (item["vod_name"] as? String) ?? ""
+            guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            let typeName = Self.stringValue(item["type_name"])
+            if filterAdult && Self.isAdult(name: name, typeName: typeName) { return nil }
+            return SearchItem(
                 sourceKey: source.key,
                 sourceName: source.name,
                 vodId: Self.stringValue(item["vod_id"]),
-                name: (item["vod_name"] as? String) ?? "",
+                name: name,
                 pic: item["vod_pic"] as? String,
-                typeName: Self.stringValue(item["type_name"]),
+                typeName: typeName,
                 year: Self.stringValue(item["vod_year"]),
                 area: Self.stringValue(item["vod_area"]),
-                remarks: Self.stringValue(item["vod_remarks"])
+                remarks: Self.stringValue(item["vod_remarks"]),
+                addtime: Self.stringValue(item["vod_addtime"])
             )
         }
+    }
+
+    private static func isAdult(name: String, typeName: String) -> Bool {
+        let text = (name + " " + typeName).lowercased()
+        let keywords = ["伦理", "成人", "色情", "情色", "福利", "嫩模", "写真", "内衣", "诱惑", "偷拍"]
+        return keywords.contains { text.contains($0) }
     }
 
     private static func stringValue(_ value: Any?) -> String {

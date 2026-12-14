@@ -54,6 +54,7 @@ struct SearchItem: Identifiable, Codable, Hashable {
     var area: String?
     var remarks: String?
     var sourceUrl: String?
+    var addtime: String?
 
     var id: String { "\(sourceKey)-\(vodId)" }
 
@@ -65,12 +66,13 @@ struct SearchItem: Identifiable, Codable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case sourceKey, sourceName, vodId, name, pic, typeName, year, area, remarks, sourceUrl
+        case sourceKey, sourceName, vodId, name, pic, typeName, year, area, remarks, sourceUrl, addtime
     }
 
     init(sourceKey: String, sourceName: String, vodId: String, name: String,
          pic: String? = nil, typeName: String? = nil, year: String? = nil,
-         area: String? = nil, remarks: String? = nil, sourceUrl: String? = nil) {
+         area: String? = nil, remarks: String? = nil, sourceUrl: String? = nil,
+         addtime: String? = nil) {
         self.sourceKey = sourceKey
         self.sourceName = sourceName
         self.vodId = vodId
@@ -81,6 +83,7 @@ struct SearchItem: Identifiable, Codable, Hashable {
         self.area = area
         self.remarks = remarks
         self.sourceUrl = sourceUrl
+        self.addtime = addtime
     }
 
     init(from decoder: Decoder) throws {
@@ -95,6 +98,7 @@ struct SearchItem: Identifiable, Codable, Hashable {
         area = c.flexibleString(.area)
         remarks = c.flexibleString(.remarks)
         sourceUrl = c.flexibleString(.sourceUrl)
+        addtime = c.flexibleString(.addtime)
     }
 }
 

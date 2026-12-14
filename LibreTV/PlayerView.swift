@@ -13,17 +13,39 @@ enum OrientationHelper {
     /// 进入横屏全屏
     static func enterLandscape() {
         OrientationLock.allowsLandscape = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            UIDevice.current.setValue(UIInterfaceOrientation.landscapeRight.rawValue, forKey: "orientation")
-            UIViewController.attemptRotationToDeviceOrientation()
-        }
+        apply(.landscapeRight)
+    }
+
+    /// 进入竖屏全屏（短剧多为 9:16 竖屏内容）
+    static func enterPortrait() {
+        OrientationLock.allowsLandscape = false
+        apply(.portrait)
     }
 
     /// 退出全屏，恢复竖屏
     static func exitToPortrait() {
         OrientationLock.allowsLandscape = false
-        UIDevice.current.setValue(UIInterfaceOrientation.portrait.rawValue, forKey: "orientation")
-        UIViewController.attemptRotationToDeviceOrientation()
+        apply(.portrait)
+    }
+
+    /// 切换横竖屏，返回切换后的状态（true = 横屏）。
+    @discardableResult
+    static func toggle(landscape: Bool) -> Bool {
+        if landscape {
+            OrientationLock.allowsLandscape = true
+            apply(.landscapeRight)
+        } else {
+            OrientationLock.allowsLandscape = false
+            apply(.portrait)
+        }
+        return landscape
+    }
+
+    private static func apply(_ orientation: UIInterfaceOrientation) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            UIDevice.current.setValue(orientation.rawValue, forKey: "orientation")
+            UIViewController.attemptRotationToDeviceOrientation()
+        }
     }
 }
 
@@ -173,6 +195,7 @@ struct PlayerPane: View {
     var onClose: (() -> Void)? = nil
     var onShowEpisodes: (() -> Void)? = nil
     var onToggleFullscreen: () -> Void = {}
+    var onToggleOrientation: (() -> Void)? = nil
     var onPrev: (() -> Void)? = nil
     var onNext: (() -> Void)? = nil
 
@@ -257,6 +280,18 @@ struct PlayerPane: View {
             }
 
             Spacer(minLength: 0)
+
+            if isFullscreen, let onToggleOrientation = onToggleOrientation {
+                Button(action: onToggleOrientation) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(width: 32, height: 28)
+                        .background(Color.white.opacity(0.14))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
 
             if isFullscreen, let onShowEpisodes = onShowEpisodes {
                 Button(action: onShowEpisodes) {
@@ -419,12 +454,14 @@ struct PlayerPane: View {
 struct FullscreenPlayerView: View {
     @ObservedObject var engine: PlayerEngine
     var episodes: [Episode]
+    var isShortDrama: Bool = false
     var onPrev: () -> Void
     var onNext: () -> Void
     var onSelect: (Int) -> Void
     var onClose: () -> Void
 
     @State private var showEpisodes = false
+    @State private var landscape: Bool = true
 
     var body: some View {
         ZStack {
@@ -436,6 +473,9 @@ struct FullscreenPlayerView: View {
                 onClose: onClose,
                 onShowEpisodes: { withAnimation(.easeInOut(duration: 0.2)) { showEpisodes = true } },
                 onToggleFullscreen: onClose,
+                onToggleOrientation: {
+                    landscape = OrientationHelper.toggle(landscape: !landscape)
+                },
                 onPrev: onPrev,
                 onNext: onNext
             )
@@ -456,7 +496,15 @@ struct FullscreenPlayerView: View {
         }
         .statusBar(hidden: true)
         .preferredColorScheme(.dark)
-        .onAppear { OrientationHelper.enterLandscape() }
+        .onAppear {
+            // 短剧默认竖屏，其余默认横屏
+            landscape = !isShortDrama
+            if isShortDrama {
+                OrientationHelper.enterPortrait()
+            } else {
+                OrientationHelper.enterLandscape()
+            }
+        }
     }
 }
 

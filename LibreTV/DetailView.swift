@@ -115,6 +115,7 @@ struct DetailView: View {
             FullscreenPlayerView(
                 engine: engine,
                 episodes: episodes,
+                isShortDrama: LatestFeed.categoryOf(currentItem.typeName) == "short",
                 onPrev: { playPrev() },
                 onNext: { playNext() },
                 onSelect: { index in startPlayback(index) },

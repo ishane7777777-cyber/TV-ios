@@ -1,19 +1,5 @@
 import SwiftUI
 
-struct FeedFilter: Identifiable, Hashable {
-    let id: String
-    let title: String
-    let type: String
-    let tag: String
-
-    static let all: [FeedFilter] = [
-        FeedFilter(id: "movie", title: "电影", type: "movie", tag: "热门"),
-        FeedFilter(id: "tv", title: "剧集", type: "tv", tag: "国产剧"),
-        FeedFilter(id: "high", title: "豆瓣高分", type: "movie", tag: "豆瓣高分"),
-        FeedFilter(id: "new", title: "最新", type: "movie", tag: "最新")
-    ]
-}
-
 private enum HomeRoute: Hashable {
     case title(String)
     case detail(SearchItem, Int)
@@ -23,15 +9,19 @@ struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     @Binding var selection: Int
 
-    @State private var filter: FeedFilter = FeedFilter.all[0]
-    @State private var movies: [DoubanItem] = []
-    @State private var shows: [DoubanItem] = []
+    @State private var topCategory = "all"
+    @State private var subCategory = "all"
+    @State private var allLatest: [SearchItem] = []
     @State private var highlights: [DoubanItem] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var loadToken = UUID()
     @State private var route: HomeRoute?
     @State private var showSearch = false
+
+    private var displayLatest: [SearchItem] {
+        LatestFeed.filterByCategory(allLatest, top: topCategory, sub: subCategory)
+    }
 
     var body: some View {
         NavigationView {
@@ -48,29 +38,34 @@ struct HomeView: View {
 
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 22) {
-                            if isLoading && movies.isEmpty {
-                                LoadingStateView(text: "正在准备今日片单")
+                            if isLoading && allLatest.isEmpty && highlights.isEmpty {
+                                LoadingStateView(text: "正在获取全网最新上架")
                                     .padding(.top, 40)
-                            } else if let error = errorMessage, movies.isEmpty {
-                                MessageStateView(
-                                    icon: "wifi.exclamationmark",
-                                    title: "内容加载失败",
-                                    message: error,
-                                    actionTitle: "重新加载",
-                                    action: { Task { await load() } }
-                                )
                             } else {
-                                if let hero = movies.first {
-                                    heroCard(hero)
+                                if let hero = displayLatest.first {
+                                    latestHeroCard(hero)
+                                } else if let hero = highlights.first {
+                                    doubanHeroCard(hero)
                                 }
-                                filterRow
-                                if !movies.isEmpty {
-                                    genreRow
+
+                                topFilterRow
+                                if topCategory == "movie" || topCategory == "tv" {
+                                    subFilterRow
                                 }
+
+                                if !displayLatest.isEmpty {
+                                    latestRow
+                                } else {
+                                    MessageStateView(
+                                        icon: "wifi.exclamationmark",
+                                        title: "暂无上新内容",
+                                        message: errorMessage ?? "请稍后重试，或到「我的 · 数据源管理」检查可用的源",
+                                        actionTitle: "重新加载",
+                                        action: { Task { await load() } }
+                                    )
+                                }
+
                                 continueRow
-                                if !shows.isEmpty {
-                                    showRow
-                                }
                                 if !highlights.isEmpty {
                                     highlightRow
                                 }
@@ -100,9 +95,6 @@ struct HomeView: View {
             .preferredColorScheme(.dark)
         }
         .task { await load() }
-        .onChange(of: filter) { _ in
-            Task { await reloadSelected() }
-        }
     }
 
     // MARK: 路由
@@ -176,17 +168,17 @@ struct HomeView: View {
 
     // MARK: Hero
 
-    private func heroCard(_ item: DoubanItem) -> some View {
-        Button(action: { route = .title(item.title) }) {
+    private func latestHeroCard(_ item: SearchItem) -> some View {
+        Button(action: { route = .detail(item, 0) }) {
             ZStack(alignment: .bottomLeading) {
-                RemoteImage(urlString: item.cover)
+                RemoteImage(urlString: item.pic)
                     .frame(height: 224)
                     .frame(maxWidth: .infinity)
                 LinearGradient(
                     colors: [
-                        Color(hex: 0x04060A).opacity(0.02),
-                        Color(hex: 0x04060A).opacity(0.35),
-                        Color(hex: 0x04060A).opacity(0.95)
+                        Color(hex: 0x04060A).opacity(0.04),
+                        Color(hex: 0x04060A).opacity(0.38),
+                        Color(hex: 0x04060A).opacity(0.96)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -197,49 +189,42 @@ struct HomeView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "star.fill")
                                 .font(.system(size: 8))
-                            Text("豆瓣 \(item.rating)")
+                            Text("最近上新")
                                 .font(.system(size: 10, weight: .bold))
                         }
-                        .foregroundColor(Theme.gold)
+                        .foregroundColor(Theme.cyan)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
                         .background(Color.black.opacity(0.5))
                         .overlay(
                             RoundedRectangle(cornerRadius: 8)
-                                .stroke(Theme.gold.opacity(0.45), lineWidth: 1)
+                                .stroke(Theme.cyan.opacity(0.5), lineWidth: 1)
                         )
                         .cornerRadius(8)
-
                         Spacer()
-
-                        Text("4K HDR · 杜比")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background(Color.black.opacity(0.5))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(Color.white.opacity(0.18), lineWidth: 1)
-                            )
-                            .cornerRadius(8)
+                        SourceBadge(text: item.sourceName)
                     }
                     Spacer()
                 }
                 .padding(14)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(filter.id == "tv" ? "本周热剧 · 全网可搜" : "本月热映 · 全网可搜")
+                    Text("全网新收录 · 多源可搜")
                         .font(.system(size: 10, weight: .bold))
                         .tracking(1)
-                        .foregroundColor(Theme.gold)
-                    Text(item.title)
-                        .font(.system(size: 27, weight: .heavy))
+                        .foregroundColor(Theme.cyan)
+                    Text(item.name)
+                        .font(.system(size: 25, weight: .heavy))
                         .foregroundColor(.white)
                         .lineLimit(2)
-                    Text(filter.id == "tv" ? "剧集 · 多源聚合" : "电影 · 多源聚合")
-                        .font(.system(size: 11))
-                        .foregroundColor(Color(hex: 0xEBF2FA).opacity(0.72))
+                    let meta = [LatestFeed.formatAddTime(item.addtime), item.typeName, item.remarks]
+                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                    if !meta.isEmpty {
+                        Text(meta)
+                            .font(.system(size: 11))
+                            .foregroundColor(Color(hex: 0xEBF2FA).opacity(0.72))
+                            .lineLimit(1)
+                    }
                     HStack(spacing: 9) {
                         HStack(spacing: 6) {
                             Image(systemName: "play.fill")
@@ -254,9 +239,7 @@ struct HomeView: View {
                         .cornerRadius(11)
 
                         HStack(spacing: 6) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 10, weight: .bold))
-                            Text("找片源")
+                            Text("换一批")
                                 .font(.system(size: 12, weight: .semibold))
                         }
                         .foregroundColor(.white)
@@ -268,24 +251,50 @@ struct HomeView: View {
                                 .stroke(Color.white.opacity(0.2), lineWidth: 1)
                         )
                         .cornerRadius(11)
+                        .onTapGesture { Task { await load(force: true) } }
                     }
                     .padding(.top, 6)
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 16)
+            }
+            .frame(height: 224)
+            .cornerRadius(22)
+            .shadow(color: Color.black.opacity(0.6), radius: 24, x: 0, y: 18)
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
 
-                VStack {
-                    Spacer()
-                    HStack {
-                        Spacer()
-                        HStack(spacing: 4) {
-                            Capsule().fill(Theme.cyan).frame(width: 14, height: 4)
-                            Capsule().fill(Color.white.opacity(0.35)).frame(width: 4, height: 4)
-                            Capsule().fill(Color.white.opacity(0.35)).frame(width: 4, height: 4)
-                        }
-                    }
+    private func doubanHeroCard(_ item: DoubanItem) -> some View {
+        Button(action: { route = .title(item.title) }) {
+            ZStack(alignment: .bottomLeading) {
+                RemoteImage(urlString: item.cover)
+                    .frame(height: 224)
+                    .frame(maxWidth: .infinity)
+                LinearGradient(
+                    colors: [
+                        Color(hex: 0x04060A).opacity(0.02),
+                        Color(hex: 0x04060A).opacity(0.35),
+                        Color(hex: 0x04060A).opacity(0.95)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("本月热映 · 全网可搜")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1)
+                        .foregroundColor(Theme.gold)
+                    Text(item.title)
+                        .font(.system(size: 27, weight: .heavy))
+                        .foregroundColor(.white)
+                        .lineLimit(2)
+                    Text("电影 · 多源聚合")
+                        .font(.system(size: 11))
+                        .foregroundColor(Color(hex: 0xEBF2FA).opacity(0.72))
                 }
-                .padding(18)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 16)
             }
             .frame(height: 224)
             .cornerRadius(22)
@@ -296,12 +305,15 @@ struct HomeView: View {
 
     // MARK: 筛选
 
-    private var filterRow: some View {
+    private var topFilterRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(FeedFilter.all) { item in
-                    Button(action: { filter = item }) {
-                        ChipView(title: item.title, isOn: filter.id == item.id)
+                ForEach(LatestFeed.topCategories) { cat in
+                    Button(action: {
+                        topCategory = cat.id
+                        subCategory = "all"
+                    }) {
+                        ChipView(title: cat.title, isOn: topCategory == cat.id)
                     }
                     .buttonStyle(PlainButtonStyle())
                 }
@@ -309,21 +321,39 @@ struct HomeView: View {
         }
     }
 
-    private var genreRow: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "正在热播", action: "全部") {
-                selection = 2
+    private var subFilterRow: some View {
+        HStack(spacing: 7) {
+            Text("地区")
+                .font(.system(size: 11))
+                .foregroundColor(Theme.sub2)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 7) {
+                    ForEach(LatestFeed.subCategories) { cat in
+                        Button(action: { subCategory = cat.id }) {
+                            ChipView(title: cat.title, isOn: subCategory == cat.id)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                }
             }
+        }
+    }
+
+    private var latestRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "最近上新", action: nil)
+            Text("来自各资源站实时收录 · 按上架时间排序")
+                .font(.system(size: 10))
+                .foregroundColor(Theme.sub2)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 11) {
-                    ForEach(movies.prefix(8)) { item in
-                        Button(action: { route = .title(item.title) }) {
+                    ForEach(Array(displayLatest.prefix(20))) { item in
+                        Button(action: { route = .detail(item, 0) }) {
                             PosterCard(
-                                title: item.title,
-                                subtitle: filter.id == "tv" ? "剧集" : "电影",
-                                cover: item.cover,
-                                rating: item.rating,
-                                tag: filter.id == "tv" ? nil : "4K"
+                                title: item.name,
+                                subtitle: "\(item.sourceName) · \(LatestFeed.formatAddTime(item.addtime))",
+                                cover: item.pic,
+                                tag: LatestFeed.badgeOf(item)
                             )
                             .frame(width: 112)
                         }
@@ -393,33 +423,9 @@ struct HomeView: View {
         )
     }
 
-    private var showRow: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "热门剧集", action: "更多") {
-                selection = 1
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 11) {
-                    ForEach(shows.prefix(8)) { item in
-                        Button(action: { route = .title(item.title) }) {
-                            PosterCard(
-                                title: item.title,
-                                subtitle: "剧集",
-                                cover: item.cover,
-                                rating: item.rating
-                            )
-                            .frame(width: 112)
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                    }
-                }
-            }
-        }
-    }
-
     private var highlightRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "高分电影", action: "更多") {
+            SectionHeader(title: "豆瓣高分", action: "更多") {
                 selection = 1
             }
             ScrollView(.horizontal, showsIndicators: false) {
@@ -442,7 +448,7 @@ struct HomeView: View {
     }
 
     private var footNote: some View {
-        Text("内容来自公开聚合接口，仅供个人学习与测试使用")
+        Text("上新来自公开采集站实时收录 · 豆瓣高分仅作口碑参考 · 仅供个人学习测试")
             .font(.system(size: 10))
             .foregroundColor(Theme.sub2)
             .frame(maxWidth: .infinity)
@@ -452,43 +458,25 @@ struct HomeView: View {
     // MARK: 数据
 
     @MainActor
-    private func load() async {
+    private func load(force: Bool = false) async {
         let token = UUID()
         loadToken = token
         isLoading = true
         errorMessage = nil
-        do {
-            async let hot = APIClient.shared.doubanFeed(type: filter.type, tag: filter.tag)
-            async let tv = APIClient.shared.doubanFeed(type: "tv", tag: "国产剧")
-            async let high = APIClient.shared.doubanFeed(type: "movie", tag: "豆瓣高分")
-            let (hotItems, tvItems, highItems) = try await (hot, tv, high)
-            guard loadToken == token else { return }
-            movies = hotItems
-            shows = tvItems
-            highlights = highItems
-        } catch {
-            guard loadToken == token else { return }
-            errorMessage = error.localizedDescription
-        }
-        guard loadToken == token else { return }
-        isLoading = false
-    }
 
-    @MainActor
-    private func reloadSelected() async {
-        let token = UUID()
-        loadToken = token
-        isLoading = true
-        errorMessage = nil
-        do {
-            let result = try await APIClient.shared.doubanFeed(type: filter.type, tag: filter.tag)
-            guard loadToken == token else { return }
-            movies = result
-        } catch {
-            guard loadToken == token else { return }
-            errorMessage = error.localizedDescription
-        }
+        let latest = await LatestFeed.load(
+            sources: store.enabledSources,
+            filterAdult: store.filterAdult,
+            forceRefresh: force
+        )
+        let high = try? await APIClient.shared.doubanFeed(type: "movie", tag: "豆瓣高分")
+
         guard loadToken == token else { return }
+        allLatest = latest
+        highlights = high ?? []
+        if latest.isEmpty {
+            errorMessage = "数据源暂时不可用，请稍后重试或检查数据源设置"
+        }
         isLoading = false
     }
 }
