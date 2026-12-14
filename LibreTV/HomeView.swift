@@ -2,15 +2,14 @@ import SwiftUI
 
 private enum HomeRoute: Hashable {
     case title(String)
-    case detail(SearchItem, Int)
+    case detail(SearchItem, [SearchItem], Int)
 }
 
 struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     @Binding var selection: Int
 
-    @State private var rankTop = "movie"
-    @State private var allLatest: [SearchItem] = []
+    @State private var hotItems: [HotRankItem] = []
     @State private var highlights: [DoubanItem] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
@@ -19,15 +18,7 @@ struct HomeView: View {
     @State private var heroIndex = 0
     @State private var heroTimer: Timer?
 
-    private var visible: [SearchItem] {
-        LatestFeed.filterByCategory(allLatest, top: "all", sub: "all")
-    }
-    private var rankItems: [SearchItem] {
-        Array(LatestFeed.filterByCategory(visible, top: rankTop, sub: "all").prefix(16))
-    }
-    private var heroItems: [SearchItem] {
-        Array(visible.prefix(6))
-    }
+    private var heroItems: [HotRankItem] { Array(hotItems.prefix(6)) }
     private var safeHeroIndex: Int {
         heroItems.isEmpty ? 0 : min(heroIndex, heroItems.count - 1)
     }
@@ -65,44 +56,42 @@ struct HomeView: View {
 
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 0) {
-                            if isLoading && allLatest.isEmpty && highlights.isEmpty {
-                                LoadingStateView(text: "正在聚合全网热播与最新上架")
+                            if isLoading && hotItems.isEmpty && highlights.isEmpty {
+                                LoadingStateView(text: "正在获取豆瓣实时热播榜")
                                     .padding(.top, 46)
                             } else {
-                                sectionTitle("全网热播", action: "换一批") {
+                                hotSectionTitle {
                                     heroIndex = 0
                                     Task { await load(force: true) }
                                 }
                                 .padding(.bottom, 13)
 
                                 if !heroItems.isEmpty {
-                                    hotHeroCard(heroItems[safeHeroIndex], rank: safeHeroIndex + 1)
+                                    hotHeroCard(heroItems[safeHeroIndex]) { openHot(heroItems[safeHeroIndex]) }
                                     heroDots(count: heroItems.count, current: safeHeroIndex)
                                         .padding(.top, 10)
                                 } else if let douban = highlights.first {
-                                    hotHeroCard(nil, douban: douban, rank: 1)
+                                    hotHeroCard(nil, douban: douban) { route = .title(douban.title) }
                                 } else {
                                     MessageStateView(
                                         icon: "wifi.exclamationmark",
                                         title: "暂无热播内容",
-                                        message: errorMessage ?? "请稍后重试，或到「我的 · 数据源管理」检查可用的源",
+                                        message: errorMessage ?? "请稍后重试，或检查网络连接",
                                         actionTitle: "重新加载",
                                         action: { Task { await load(force: true) } }
                                     )
                                 }
 
-                                sectionTitle("热门榜单", action: "更多") { selection = 1 }
+                                sectionTitle("热播榜单", action: "全部") { selection = 1 }
                                     .padding(.top, 26)
-                                    .padding(.bottom, 12)
-                                rankTabs
-                                    .padding(.bottom, 14)
-                                if !rankItems.isEmpty {
-                                    rankingRow
+                                    .padding(.bottom, 13)
+                                if !hotItems.isEmpty {
+                                    hotRankingRow
                                 } else {
                                     MessageStateView(
                                         icon: "wifi.exclamationmark",
                                         title: "暂无榜单内容",
-                                        message: "换个分类或稍后重试",
+                                        message: "稍后重试或检查网络",
                                         actionTitle: "重新加载",
                                         action: { Task { await load(force: true) } }
                                     )
@@ -148,10 +137,7 @@ struct HomeView: View {
     // MARK: 路由
 
     private var routeBinding: Binding<Bool> {
-        Binding(
-            get: { route != nil },
-            set: { isActive in if !isActive { route = nil } }
-        )
+        Binding(get: { route != nil }, set: { isActive in if !isActive { route = nil } })
     }
 
     @ViewBuilder
@@ -159,10 +145,18 @@ struct HomeView: View {
         switch route {
         case .title(let title):
             TitleSearchView(title: title)
-        case .detail(let item, let episode):
-            DetailView(initial: item, alternatives: [item], initialEpisode: episode)
+        case .detail(let item, let alternatives, let episode):
+            DetailView(initial: item, alternatives: alternatives, initialEpisode: episode)
         case .none:
             EmptyView()
+        }
+    }
+
+    private func openHot(_ entry: HotRankItem) {
+        if let first = entry.primary {
+            route = .detail(first, entry.matches, 0)
+        } else {
+            route = .title(entry.title)
         }
     }
 
@@ -215,14 +209,10 @@ struct HomeView: View {
                 Text(greeting)
                     .font(.system(size: 23, weight: .heavy))
                     .foregroundColor(Theme.text)
-                Text("想看点什么？")
+                Text("看部好剧")
                     .font(.system(size: 23, weight: .heavy))
                     .foregroundStyle(
-                        LinearGradient(
-                            colors: [Theme.cyan, Theme.violet, Theme.pink],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
+                        LinearGradient(colors: [Theme.cyan, Theme.violet, Theme.pink], startPoint: .leading, endPoint: .trailing)
                     )
             }
         }
@@ -239,7 +229,7 @@ struct HomeView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(Theme.cyan)
-                Text("搜索电影、剧集、演员…")
+                Text("搜索剧名、演员、导演…")
                     .font(.system(size: 12.5))
                     .foregroundColor(Theme.sub2)
                 Spacer()
@@ -248,15 +238,41 @@ struct HomeView: View {
                     .frame(width: 24, height: 24)
             }
             .padding(.horizontal, 14)
-            .frame(height: 46)
+            .frame(height: 45)
             .background(Color.white.opacity(0.055))
-            .overlay(
-                RoundedRectangle(cornerRadius: 15)
-                    .stroke(Theme.lineStrong, lineWidth: 1)
-            )
+            .overlay(RoundedRectangle(cornerRadius: 15).stroke(Theme.lineStrong, lineWidth: 1))
             .cornerRadius(15)
         }
         .buttonStyle(PlainButtonStyle())
+    }
+
+    private func hotSectionTitle(_ onRefresh: @escaping () -> Void) -> some View {
+        HStack(spacing: 9) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Theme.gradient)
+                .frame(width: 3, height: 16)
+            Text("正在热播")
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundColor(Theme.text)
+            Text("豆瓣实时榜")
+                .font(.system(size: 8.5, weight: .bold))
+                .foregroundColor(Theme.cyan)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.cyan.opacity(0.3), lineWidth: 1))
+            Spacer()
+            Button(action: onRefresh) {
+                HStack(spacing: 2) {
+                    Text("换一批")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Theme.sub2)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(Theme.cyan)
+                }
+            }
+            .buttonStyle(PlainButtonStyle())
+        }
     }
 
     private func sectionTitle(_ title: String, action: String? = nil, onAction: (() -> Void)? = nil) -> some View {
@@ -286,40 +302,41 @@ struct HomeView: View {
 
     // MARK: Hero
 
-    private func hotHeroCard(_ item: SearchItem?, douban: DoubanItem? = nil, rank: Int) -> some View {
-        let cover = item?.pic ?? douban?.cover
-        let title = item?.name ?? douban?.title ?? ""
+    private func hotHeroCard(_ entry: HotRankItem?, douban: DoubanItem? = nil, onPlay: @escaping () -> Void) -> some View {
+        let cover = entry?.cover ?? douban?.cover
+        let title = entry?.title ?? douban?.title ?? ""
+        let score = entry?.ratingDisplay ?? douban?.rating ?? "—"
         let meta: String = {
-            if let item = item {
-                return [LatestFeed.formatAddTime(item.addtime), item.typeName, item.remarks, item.year]
-                    .compactMap { $0 }.filter { !$0.isEmpty }
-                    .reduce(into: [String]()) { result, s in if !result.contains(s) { result.append(s) } }
-                    .joined(separator: " · ")
+            if let entry = entry {
+                return [entry.metaLine, entry.director, entry.actors]
+                    .filter { !$0.isEmpty }.joined(separator: " · ")
             }
-            return "电影 · 豆瓣 \(douban?.rating ?? "")"
+            return "豆瓣高分 · 口碑佳作"
         }()
-        let source = item?.sourceName ?? "豆瓣高分"
+        let sourceLabel: String = {
+            if entry == nil { return "豆瓣实时榜" }
+            if let entry = entry, entry.sourceCount > 0 { return "\(entry.sourceCount)个源可播" }
+            return "豆瓣实时榜"
+        }()
 
         return ZStack(alignment: .bottomLeading) {
             RemoteImage(urlString: cover)
-                .frame(height: 216)
+                .frame(height: 224)
                 .frame(maxWidth: .infinity)
             LinearGradient(
                 colors: [
                     Color(hex: 0x04060A).opacity(0.03),
-                    Color(hex: 0x04060A).opacity(0.42),
+                    Color(hex: 0x04060A).opacity(0.44),
                     Color(hex: 0x04060A).opacity(0.97)
                 ],
-                startPoint: .top,
-                endPoint: .bottom
+                startPoint: .top, endPoint: .bottom
             )
 
             VStack {
                 HStack(spacing: 6) {
                     HStack(spacing: 4) {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 9))
-                        Text("热播 TOP \(rank)")
+                        Image(systemName: "star.fill").font(.system(size: 9))
+                        Text("热播 TOP \(entry?.rank ?? 1)")
                             .font(.system(size: 9.5, weight: .heavy))
                     }
                     .foregroundColor(.white)
@@ -327,7 +344,17 @@ struct HomeView: View {
                     .padding(.vertical, 5)
                     .background(LinearGradient(colors: [Theme.red, Theme.pink], startPoint: .leading, endPoint: .trailing))
                     .cornerRadius(8)
-                    Text(source)
+                    if let entry = entry, entry.isUpdating {
+                        Text("更新中")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundColor(Color(hex: 0x6EE7B7))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Color.black.opacity(0.5))
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.lineStrong, lineWidth: 1))
+                            .cornerRadius(8)
+                    }
+                    Text(sourceLabel)
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundColor(Color(hex: 0xDCE4EF))
                         .padding(.horizontal, 9)
@@ -342,17 +369,22 @@ struct HomeView: View {
             .padding(14)
 
             VStack(alignment: .leading, spacing: 5) {
-                Text("最新上映 · 全网实时收录")
+                Text("全网热播 · 每小时更新")
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1)
                     .foregroundColor(Theme.cyan)
-                Text(title)
-                    .font(.system(size: 25, weight: .heavy))
-                    .foregroundColor(.white)
-                    .lineLimit(2)
+                HStack(spacing: 8) {
+                    Text("★ \(score)")
+                        .font(.system(size: 15, weight: .heavy))
+                        .foregroundColor(Theme.gold)
+                    Text(title)
+                        .font(.system(size: 23, weight: .heavy))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                }
                 if !meta.isEmpty {
                     Text(meta)
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 10))
                         .foregroundColor(Color(hex: 0xEBF2FA).opacity(0.74))
                         .lineLimit(1)
                         .padding(.trailing, 50)
@@ -361,34 +393,20 @@ struct HomeView: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 17)
 
-            if let item = item {
-                Button(action: { route = .detail(item, 0) }) {
-                    ZStack {
-                        Circle().fill(Theme.gradient)
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(Color(hex: 0x06121A))
-                    }
-                    .frame(width: 44, height: 44)
-                    .shadow(color: Theme.violet.opacity(0.5), radius: 12, x: 0, y: 6)
+            Button(action: onPlay) {
+                ZStack {
+                    Circle().fill(Theme.gradient)
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(Color(hex: 0x06121A))
                 }
-                .buttonStyle(PlainButtonStyle())
-                .padding(18)
-            } else if let douban = douban {
-                Button(action: { route = .title(douban.title) }) {
-                    ZStack {
-                        Circle().fill(Theme.gradient)
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(Color(hex: 0x06121A))
-                    }
-                    .frame(width: 44, height: 44)
-                }
-                .buttonStyle(PlainButtonStyle())
-                .padding(18)
+                .frame(width: 44, height: 44)
+                .shadow(color: Theme.violet.opacity(0.5), radius: 12, x: 0, y: 6)
             }
+            .buttonStyle(PlainButtonStyle())
+            .padding(18)
         }
-        .frame(height: 216)
+        .frame(height: 224)
         .cornerRadius(20)
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.lineStrong, lineWidth: 1))
     }
@@ -407,42 +425,14 @@ struct HomeView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: 榜单
+    // MARK: 热播榜
 
-    private var rankTabs: some View {
-        HStack(spacing: 8) {
-            rankTab("热门电影", systemImage: "film", on: rankTop == "movie") { rankTop = "movie" }
-            rankTab("热门电视剧", systemImage: "tv", on: rankTop == "tv") { rankTop = "tv" }
-        }
-    }
-
-    private func rankTab(_ label: String, systemImage: String, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 14))
-                Text(label)
-                    .font(.system(size: 12, weight: .bold))
-            }
-            .foregroundColor(on ? Theme.cyan : Theme.sub)
-            .frame(maxWidth: .infinity)
-            .frame(height: 37)
-            .background(on ? Theme.cyan.opacity(0.10) : Color.white.opacity(0.04))
-            .overlay(
-                RoundedRectangle(cornerRadius: 11)
-                    .stroke(on ? Theme.cyan.opacity(0.45) : Theme.line, lineWidth: 1)
-            )
-            .cornerRadius(11)
-        }
-        .buttonStyle(PlainButtonStyle())
-    }
-
-    private var rankingRow: some View {
+    private var hotRankingRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 11) {
-                ForEach(Array(rankItems.enumerated()), id: \.offset) { index, item in
-                    Button(action: { route = .detail(item, 0) }) {
-                        rankPosterCard(item, index: index)
+                ForEach(hotItems.prefix(20)) { entry in
+                    Button(action: { openHot(entry) }) {
+                        hotRankPosterCard(entry)
                     }
                     .buttonStyle(PlainButtonStyle())
                 }
@@ -450,24 +440,20 @@ struct HomeView: View {
         }
     }
 
-    private func rankPosterCard(_ item: SearchItem, index: Int) -> some View {
+    private func hotRankPosterCard(_ entry: HotRankItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
-                RemoteImage(urlString: item.pic)
+                RemoteImage(urlString: entry.cover)
                     .frame(width: 112, height: 168)
                     .cornerRadius(13)
-                LinearGradient(
-                    colors: [Color.clear, Color.black.opacity(0.72)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .cornerRadius(13)
+                LinearGradient(colors: [Color.clear, Color.black.opacity(0.78)], startPoint: .top, endPoint: .bottom)
+                    .cornerRadius(13)
 
                 VStack {
                     HStack {
-                        Text(String(format: "%02d", index + 1))
+                        Text(String(format: "%02d", entry.rank))
                             .font(.system(size: 20, weight: .heavy))
-                            .foregroundColor(index < 3 ? Theme.cyan : Color.white.opacity(0.85))
+                            .foregroundColor(entry.rank <= 3 ? Theme.cyan : Color.white.opacity(0.85))
                         Spacer()
                     }
                     Spacer()
@@ -475,8 +461,23 @@ struct HomeView: View {
                 .padding(.horizontal, 9)
                 .padding(.top, 7)
 
+                HStack {
+                    Spacer()
+                    if entry.isNew {
+                        Text("NEW")
+                            .font(.system(size: 8, weight: .heavy))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 3)
+                            .background(Theme.red)
+                            .cornerRadius(5)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.top, 30)
+
                 HStack(spacing: 4) {
-                    Text(item.sourceName)
+                    Text(entry.episodesInfo.isEmpty ? "热播中" : entry.episodesInfo)
                         .font(.system(size: 8, weight: .semibold))
                         .foregroundColor(Color(hex: 0xDCE4EF))
                         .padding(.horizontal, 6)
@@ -484,8 +485,8 @@ struct HomeView: View {
                         .background(Color.black.opacity(0.6))
                         .cornerRadius(5)
                     Spacer()
-                    Text(LatestFeed.formatAddTime(item.addtime))
-                        .font(.system(size: 8.5, weight: .bold))
+                    Text(entry.ratingDisplay)
+                        .font(.system(size: 10, weight: .bold))
                         .foregroundColor(Theme.gold)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
@@ -497,12 +498,12 @@ struct HomeView: View {
             .frame(width: 112, height: 168)
             .overlay(RoundedRectangle(cornerRadius: 13).stroke(Theme.line, lineWidth: 1))
 
-            Text(item.name)
+            Text(entry.title)
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundColor(Theme.text)
                 .lineLimit(1)
                 .padding(.top, 8)
-            Text([item.typeName, item.year].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+            Text(entry.sourceCount > 0 ? "\(entry.sourceCount)个源可播" : (entry.area.isEmpty ? "豆瓣热播" : entry.area))
                 .font(.system(size: 9.5))
                 .foregroundColor(Theme.sub2)
                 .lineLimit(1)
@@ -534,7 +535,7 @@ struct HomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(Array(store.history.prefix(6))) { entry in
-                        Button(action: { route = .detail(entry.item, entry.episodeIndex) }) {
+                        Button(action: { route = .detail(entry.item, [entry.item], entry.episodeIndex) }) {
                             continueCard(entry)
                         }
                         .buttonStyle(PlainButtonStyle())
@@ -547,8 +548,7 @@ struct HomeView: View {
     private func continueCard(_ entry: HistoryEntry) -> some View {
         HStack(spacing: 11) {
             ZStack {
-                RemoteImage(urlString: entry.item.pic)
-                    .frame(width: 96, height: 60)
+                RemoteImage(urlString: entry.item.pic).frame(width: 96, height: 60)
                 Color.black.opacity(0.18)
                 Image(systemName: "play.fill")
                     .font(.system(size: 18))
@@ -585,7 +585,7 @@ struct HomeView: View {
         .cornerRadius(15)
     }
 
-    // MARK: 豆瓣
+    // MARK: 豆瓣高分
 
     private var doubanRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -628,7 +628,7 @@ struct HomeView: View {
     }
 
     private var footNote: some View {
-        Text("热播来自公开采集站实时收录 · 豆瓣高分仅作口碑参考 · 仅供个人学习测试")
+        Text("热播排名来自豆瓣实时热门榜 · 播放源由采集站按剧名匹配 · 仅供个人学习测试")
             .font(.system(size: 10))
             .foregroundColor(Theme.sub2)
             .frame(maxWidth: .infinity)
@@ -644,19 +644,13 @@ struct HomeView: View {
         isLoading = true
         errorMessage = nil
 
-        let latest = await LatestFeed.load(
-            sources: store.enabledSources,
-            filterAdult: store.filterAdult,
-            forceRefresh: force
-        )
+        let hot = await HotRanking.load(sources: store.enabledSources, filterAdult: store.filterAdult, forceRefresh: force)
         let high = try? await APIClient.shared.doubanFeed(type: "movie", tag: "豆瓣高分")
 
         guard loadToken == token else { return }
-        allLatest = latest
+        hotItems = hot
         highlights = high ?? []
-        if latest.isEmpty {
-            errorMessage = "数据源暂时不可用，请稍后重试或检查数据源设置"
-        }
+        if hot.isEmpty { errorMessage = "热播榜暂时不可用，请稍后重试或检查网络" }
         isLoading = false
     }
 }

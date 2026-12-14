@@ -284,6 +284,52 @@ final class APIClient {
         }
     }
 
+    // MARK: 真实热播榜（豆瓣实时热门电视榜）
+
+    /// 拉豆瓣实时热门电视榜。走服务端 /api/proxy 转发（豆瓣原生图片/接口带防盗链，
+    /// 客户端直连会 418；服务端转发已实测可用）。
+    func doubanHotRanking(pageSize: Int = 20) async throws -> [HotRankItem] {
+        let target = "https://m.douban.com/rexxar/api/v2/subject/recent_hot/tv?start=0&limit=\(pageSize)"
+        guard let encoded = target.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+              let url = URL(string: base + "/api/proxy?url=" + encoded) else {
+            throw APIError.invalidURL
+        }
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("https://movie.douban.com/", forHTTPHeaderField: "Referer")
+        let data = try await perform(request)
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let items = root["items"] as? [[String: Any]] else {
+            return []
+        }
+        return items.enumerated().compactMap { index, item in
+            let title = Self.stringValue(item["title"])
+            guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            let pic = item["pic"] as? [String: Any]
+            let rawCover = Self.stringValue(pic?["large"])
+            let cover = rawCover.isEmpty ? Self.stringValue(pic?["normal"]) : rawCover
+            let ratingObj = item["rating"] as? [String: Any]
+            return HotRankItem(
+                rank: index + 1,
+                doubanId: Self.stringValue(item["id"]),
+                title: title,
+                cover: cover.isEmpty ? "" : Self.proxyImage(cover),
+                rating: Self.stringValue(ratingObj?["value"]),
+                ratingCount: Int(Self.stringValue(ratingObj?["count"])) ?? 0,
+                subtitle: Self.stringValue(item["card_subtitle"]),
+                episodesInfo: Self.stringValue(item["episodes_info"]),
+                isNew: (item["is_new"] as? Bool) ?? false
+            )
+        }
+    }
+
+    /// 豆瓣图片有防盗链（无 Referer 返回 418），统一经服务端代理转发。
+    static func proxyImage(_ url: String) -> String {
+        guard let encoded = url.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return url }
+        return "https://tv.19lab.top/api/proxy?url=" + encoded
+    }
+
     // MARK: 内置
 
     private func perform(_ request: URLRequest) async throws -> Data {

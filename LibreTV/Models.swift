@@ -225,6 +225,41 @@ struct DoubanItem: Identifiable, Codable, Hashable {
     }
 }
 
+// MARK: - 真实热播榜
+
+/// 热度由豆瓣实时热门电视榜的排名决定；采集源只提供播放链接，
+/// 不参与热度判断（vod_hits 是站点计数/采集灌数，不是全网热度）。
+struct HotRankItem: Identifiable, Hashable {
+    let rank: Int
+    let doubanId: String
+    let title: String
+    let cover: String              // 已转成代理 URL，规避豆瓣图片防盗链
+    let rating: String             // "6.5"；未开分为 "0"
+    let ratingCount: Int
+    let subtitle: String           // "2026 / 中国大陆 / 剧情 古装 / 张黎 / 成毅 林更新"
+    let episodesInfo: String       // "26集全" / "更新至15集"
+    let isNew: Bool
+    var matches: [SearchItem] = [] // 按剧名匹配到的可播源
+
+    var id: String { "hot-\(rank)-\(doubanId)" }
+    var primary: SearchItem? { matches.first }
+    var sourceCount: Int { matches.count }
+    var hasPlayable: Bool { !matches.isEmpty }
+
+    private var parts: [String] {
+        subtitle.components(separatedBy: " / ").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+    var year: String { parts.indices.contains(0) ? parts[0] : "" }
+    var area: String { parts.indices.contains(1) ? parts[1] : "" }
+    var genre: String { parts.indices.contains(2) ? parts[2] : "" }
+    var director: String { parts.indices.contains(3) ? parts[3] : "" }
+    var actors: String { parts.count > 4 ? Array(parts[4...]).joined(separator: " / ") : "" }
+
+    var ratingDisplay: String { (rating == "0" || rating.isEmpty) ? "—" : rating }
+    var metaLine: String { [year, area, genre, episodesInfo].filter { !$0.isEmpty }.joined(separator: " · ") }
+    var isUpdating: Bool { episodesInfo.contains("更") }
+}
+
 // MARK: - 历史记录
 
 struct HistoryEntry: Identifiable, Codable, Hashable {
