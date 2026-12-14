@@ -223,19 +223,19 @@ struct HomeView: View {
                 Text(greeting)
                     .font(.system(size: 23, weight: .heavy))
                     .foregroundColor(Theme.text)
-                LinearGradient(
-                    colors: [Theme.cyan, Theme.violet, Theme.pink],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .mask(
-                    Text("想看点什么？")
-                        .font(.system(size: 23, weight: .heavy))
-                )
+                Text("想看点什么？")
+                    .font(.system(size: 23, weight: .heavy))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Theme.cyan, Theme.violet, Theme.pink],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
             }
         }
-        .padding(.top, 22)
-        .padding(.bottom, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
     }
 
     private var searchEntry: some View {
