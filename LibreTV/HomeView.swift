@@ -18,6 +18,12 @@ struct HomeView: View {
     @State private var heroIndex = 0
     @State private var heroTimer: Timer?
 
+    @State private var rankCategory: HotCategory = .domestic
+    @State private var rankItems: [HotRankItem] = []
+    @State private var rankLoading = false
+
+    private let rankTabs: [HotCategory] = [.domestic, .american, .variety, .documentary]
+
     private var heroItems: [HotRankItem] { Array(hotItems.prefix(6)) }
     private var safeHeroIndex: Int {
         heroItems.isEmpty ? 0 : min(heroIndex, heroItems.count - 1)
@@ -82,18 +88,23 @@ struct HomeView: View {
                                     )
                                 }
 
-                                sectionTitle("热播榜单", action: "全部") { selection = 1 }
+                                rankSectionTitle
                                     .padding(.top, 26)
+                                    .padding(.bottom, 12)
+                                rankCategoryTabs
                                     .padding(.bottom, 13)
-                                if !hotItems.isEmpty {
-                                    hotRankingRow
+                                if !rankItems.isEmpty {
+                                    hotRankingRow(items: rankItems)
+                                } else if rankLoading {
+                                    LoadingStateView(text: "正在获取\(rankCategory.rawValue)榜")
+                                        .frame(height: 90)
                                 } else {
                                     MessageStateView(
                                         icon: "wifi.exclamationmark",
-                                        title: "暂无榜单内容",
+                                        title: "暂无\(rankCategory.rawValue)榜",
                                         message: "稍后重试或检查网络",
                                         actionTitle: "重新加载",
-                                        action: { Task { await load(force: true) } }
+                                        action: { Task { await loadRank(force: true) } }
                                     )
                                 }
 
@@ -427,10 +438,60 @@ struct HomeView: View {
 
     // MARK: 热播榜
 
-    private var hotRankingRow: some View {
+    private var rankSectionTitle: some View {
+        HStack(spacing: 9) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(LinearGradient(colors: [Theme.cyan, Theme.violet, Theme.pink], startPoint: .bottom, endPoint: .top))
+                .frame(width: 3, height: 16)
+            Text("豆瓣分类榜")
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundColor(Theme.text)
+            Text("每小时更新")
+                .font(.system(size: 8.5, weight: .bold))
+                .foregroundColor(Theme.cyan)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.cyan.opacity(0.3), lineWidth: 1))
+            Spacer()
+        }
+    }
+
+    private var rankCategoryTabs: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(rankTabs, id: \.self) { cat in
+                    let active = cat == rankCategory
+                    Button(action: {
+                        rankCategory = cat
+                        Task { await loadRank() }
+                    }) {
+                        Text(cat.rawValue)
+                            .font(.system(size: 12, weight: active ? .heavy : .medium))
+                            .foregroundColor(active ? Theme.text : Theme.sub2)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 8)
+                            .background(
+                                Group {
+                                    if active {
+                                        LinearGradient(colors: [Theme.cyan.opacity(0.28), Theme.violet.opacity(0.28)], startPoint: .leading, endPoint: .trailing)
+                                    } else {
+                                        Color.white.opacity(0.055)
+                                    }
+                                }
+                            )
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(active ? Theme.cyan.opacity(0.5) : Theme.line, lineWidth: 1))
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+            }
+        }
+    }
+
+    private func hotRankingRow(items: [HotRankItem]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 11) {
-                ForEach(hotItems.prefix(20)) { entry in
+                ForEach(items.prefix(20)) { entry in
                     Button(action: { openHot(entry) }) {
                         hotRankPosterCard(entry)
                     }
@@ -644,7 +705,7 @@ struct HomeView: View {
         isLoading = true
         errorMessage = nil
 
-        let hot = await HotRanking.load(sources: store.enabledSources, filterAdult: store.filterAdult, forceRefresh: force)
+        let hot = await HotRanking.load(.hot, sources: store.enabledSources, filterAdult: store.filterAdult, forceRefresh: force)
         let high = try? await APIClient.shared.doubanFeed(type: "movie", tag: "豆瓣高分")
 
         guard loadToken == token else { return }
@@ -652,5 +713,25 @@ struct HomeView: View {
         highlights = high ?? []
         if hot.isEmpty { errorMessage = "热播榜暂时不可用，请稍后重试或检查网络" }
         isLoading = false
+
+        await loadRank()
+    }
+
+    @MainActor
+    private func loadRank(force: Bool = false) async {
+        let cached = HotRanking.items(rankCategory)
+        if !cached.isEmpty && !force {
+            rankItems = cached
+            return
+        }
+        rankLoading = true
+        let items = await HotRanking.load(
+            rankCategory,
+            sources: store.enabledSources,
+            filterAdult: store.filterAdult,
+            forceRefresh: force
+        )
+        rankItems = items
+        rankLoading = false
     }
 }

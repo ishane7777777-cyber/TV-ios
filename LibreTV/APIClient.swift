@@ -324,6 +324,45 @@ final class APIClient {
         }
     }
 
+    /// 豆瓣 subject_collection 分类榜：国产剧 tv_domestic / 美剧 tv_american /
+    /// 综艺 tv_variety_show / 纪录片 tv_documentary。走现有 /api/proxy 转发。
+    func doubanCollection(collectionId: String, pageSize: Int = 20) async throws -> [HotRankItem] {
+        let target = "https://m.douban.com/rexxar/api/v2/subject_collection/\(collectionId)/items?start=0&count=\(pageSize)"
+        guard let encoded = target.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+              let url = URL(string: base + "/api/proxy?url=" + encoded) else {
+            throw APIError.invalidURL
+        }
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("https://m.douban.com/", forHTTPHeaderField: "Referer")
+        let data = try await perform(request)
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let items = root["subject_collection_items"] as? [[String: Any]] else {
+            return []
+        }
+        let thisYear = String(Calendar.current.component(.year, from: Date()))
+        return items.enumerated().compactMap { index, item in
+            let title = Self.stringValue(item["title"])
+            guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            let pic = item["pic"] as? [String: Any]
+            let rawCover = Self.stringValue(pic?["large"])
+            let cover = rawCover.isEmpty ? Self.stringValue(pic?["normal"]) : rawCover
+            let ratingObj = item["rating"] as? [String: Any]
+            return HotRankItem(
+                rank: index + 1,
+                doubanId: Self.stringValue(item["id"]),
+                title: title,
+                cover: cover.isEmpty ? "" : Self.proxyImage(cover),
+                rating: Self.stringValue(ratingObj?["value"]),
+                ratingCount: Int(Self.stringValue(ratingObj?["count"])) ?? 0,
+                subtitle: Self.stringValue(item["card_subtitle"]),
+                episodesInfo: Self.stringValue(item["episodes_info"]),
+                isNew: Self.stringValue(item["year"]) == thisYear
+            )
+        }
+    }
+
     /// 豆瓣图片有防盗链（无 Referer 返回 418），统一经服务端代理转发。
     static func proxyImage(_ url: String) -> String {
         guard let encoded = url.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return url }

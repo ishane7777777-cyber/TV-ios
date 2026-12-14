@@ -1,6 +1,25 @@
 import Foundation
 
-/// 真实热播榜仓库：豆瓣实时热门榜定排名，采集源按剧名并发匹配播放链接。
+/// 榜单分类。hot 为豆瓣实时热门电视榜（Hero 用），其余为 subject_collection 固定榜。
+enum HotCategory: String, CaseIterable {
+    case hot = "热播"
+    case domestic = "国产剧"
+    case american = "美剧"
+    case variety = "综艺"
+    case documentary = "纪录片"
+
+    var collectionId: String? {
+        switch self {
+        case .hot: return nil
+        case .domestic: return "tv_domestic"
+        case .american: return "tv_american"
+        case .variety: return "tv_variety_show"
+        case .documentary: return "tv_documentary"
+        }
+    }
+}
+
+/// 真实热播榜仓库：豆瓣权威榜单定排名，采集源按剧名并发匹配播放链接。
 /// 热度完全来自权威榜单，采集源只负责「能不能播」，不用 vod_hits 之类站点灌数。
 enum HotRanking {
 
@@ -8,29 +27,45 @@ enum HotRanking {
     private static let maxRank = 20
     private static let maxMatchSources = 6
 
-    @MainActor private static var cached: [HotRankItem] = []
-    @MainActor private static var cachedAt: Date = .distantPast
+    @MainActor private static var cache: [HotCategory: [HotRankItem]] = [:]
+    @MainActor private static var cacheAt: [HotCategory: Date] = [:]
 
-    @MainActor static var lastUpdatedAt: Date { cachedAt }
+    @MainActor static func lastUpdatedAt(_ category: HotCategory = .hot) -> Date {
+        cacheAt[category] ?? .distantPast
+    }
 
-    /// 返回榜单（含匹配到的播放源）。缓存 1 小时；全部失败时保留旧缓存兜底。
+    /// 返回榜单（含匹配到的播放源）。按分类缓存 1 小时；全部失败时保留旧缓存兜底。
     @MainActor
-    static func load(sources: [SourceConfig], filterAdult: Bool, forceRefresh: Bool = false) async -> [HotRankItem] {
+    static func load(
+        _ category: HotCategory = .hot,
+        sources: [SourceConfig],
+        filterAdult: Bool,
+        forceRefresh: Bool = false
+    ) async -> [HotRankItem] {
         let now = Date()
-        if !forceRefresh && !cached.isEmpty && now.timeIntervalSince(cachedAt) < cacheTTL {
+        if !forceRefresh,
+           let cached = cache[category], !cached.isEmpty,
+           let at = cacheAt[category], now.timeIntervalSince(at) < cacheTTL {
             return cached
         }
-        let ranking = (try? await APIClient.shared.doubanHotRanking(pageSize: maxRank)) ?? []
-        if ranking.isEmpty { return cached }
+        let ranking: [HotRankItem]
+        if let collectionId = category.collectionId {
+            ranking = (try? await APIClient.shared.doubanCollection(collectionId: collectionId, pageSize: maxRank)) ?? []
+        } else {
+            ranking = (try? await APIClient.shared.doubanHotRanking(pageSize: maxRank)) ?? []
+        }
+        if ranking.isEmpty { return cache[category] ?? [] }
 
         let picked = Array(sources.filter { $0.enabled && !$0.url.isEmpty }.prefix(maxMatchSources))
         let withLinks = picked.isEmpty ? ranking : await attachPlayLinks(ranking, sources: picked, filterAdult: filterAdult)
-        cached = withLinks
-        cachedAt = Date()
-        return cached
+        cache[category] = withLinks
+        cacheAt[category] = Date()
+        return withLinks
     }
 
-    @MainActor static func items() -> [HotRankItem] { cached }
+    @MainActor static func items(_ category: HotCategory = .hot) -> [HotRankItem] {
+        cache[category] ?? []
+    }
 
     /// 并发按剧名搜索采集源，挑出片名规范化的精确匹配；失败/无匹配的条目保持空 matches，
     /// 界面退化为跳到发现页按剧名搜索，不影响浏览。
