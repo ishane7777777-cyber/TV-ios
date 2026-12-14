@@ -5,7 +5,7 @@ import Foundation
 enum LatestFeed {
 
     private static let cacheTTL: TimeInterval = 30 * 60
-    private static let maxSources = 12   // 走服务端代理后源可达性高，让所有启用源参与，避免单源依赖
+    private static let maxSources = 30   // 内置 12 源 + 自定义源全部参与，避免单源依赖
     private static let homeLimit = 60
     private static let maxPages = 12
     private static let prefetchPages = 4 // 首屏预拉页数：池子够大，各分类才有充足内容

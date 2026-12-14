@@ -5,6 +5,44 @@ struct SourceManagerView: View {
     @State private var draft: SourceDraft?
     @State private var pendingDelete: SourceConfig?
     @State private var showReset = false
+    @State private var speedResults: [String: SourceSpeedResult] = [:]
+    @State private var testingKeys: Set<String> = []
+    @State private var testingAll = false
+
+    private var fastestText: String? {
+        guard let entry = speedResults.filter({ $0.value.ok })
+                .min(by: { $0.value.latencyMs < $1.value.latencyMs }) else { return nil }
+        let name = store.sources.first { $0.key == entry.key }?.name ?? entry.key
+        return "最快：\(name) \(entry.value.latencyMs)ms"
+    }
+
+    private func measure(_ source: SourceConfig) async {
+        let shouldRun: Bool = await MainActor.run {
+            if testingKeys.contains(source.key) { return false }
+            testingKeys.insert(source.key)
+            speedResults[source.key] = SourceSpeedResult(testing: true)
+            return true
+        }
+        if !shouldRun { return }
+        let result = await APIClient.shared.testSpeed(source: source)
+        await MainActor.run {
+            speedResults[source.key] = result
+            testingKeys.remove(source.key)
+        }
+    }
+
+    private func measureAll() {
+        if testingAll { return }
+        testingAll = true
+        Task {
+            await withTaskGroup(of: Void.self) { group in
+                for source in store.sources {
+                    group.addTask { await self.measure(source) }
+                }
+            }
+            await MainActor.run { testingAll = false }
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -38,8 +76,41 @@ struct SourceManagerView: View {
                     }
                     .padding(.top, 4)
 
+                    HStack(spacing: 10) {
+                        Button(action: measureAll) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "speedometer")
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text(testingAll ? "测速中…" : "一键测速")
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            .foregroundColor(Theme.cyan)
+                            .padding(.horizontal, 12)
+                            .frame(height: 30)
+                            .background(Theme.cyan.opacity(0.12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9)
+                                    .stroke(Theme.cyan.opacity(0.35), lineWidth: 1)
+                            )
+                            .cornerRadius(9)
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                        .disabled(testingAll)
+
+                        Text(fastestText ?? "点击测速查看各源响应")
+                            .font(.system(size: 10))
+                            .foregroundColor(fastestText == nil ? Theme.sub2 : Theme.sub)
+                            .lineLimit(1)
+                        Spacer()
+                    }
+
                     ForEach(store.sources) { source in
-                        sourceCard(source)
+                        sourceCard(
+                            source,
+                            speed: speedResults[source.key],
+                            testing: testingKeys.contains(source.key),
+                            onSpeed: { Task { await measure(source) } }
+                        )
                     }
 
                     Button(action: { showReset = true }) {
@@ -116,7 +187,12 @@ struct SourceManagerView: View {
         .cornerRadius(14)
     }
 
-    private func sourceCard(_ source: SourceConfig) -> some View {
+    private func sourceCard(
+        _ source: SourceConfig,
+        speed: SourceSpeedResult?,
+        testing: Bool,
+        onSpeed: @escaping () -> Void
+    ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(source.name)
@@ -171,6 +247,22 @@ struct SourceManagerView: View {
                 }
                 .buttonStyle(PlainButtonStyle())
 
+                Button(action: onSpeed) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "speedometer")
+                            .font(.system(size: 9))
+                        Text(testing ? "测速中" : "测速")
+                            .font(.system(size: 10, weight: .medium))
+                    }
+                    .foregroundColor(Theme.cyan)
+                    .padding(.horizontal, 10)
+                    .frame(height: 26)
+                    .background(Theme.cyan.opacity(0.10))
+                    .cornerRadius(7)
+                }
+                .buttonStyle(PlainButtonStyle())
+                .disabled(testing)
+
                 if !source.isBuiltIn {
                     Button(action: { pendingDelete = source }) {
                         HStack(spacing: 4) {
@@ -188,6 +280,19 @@ struct SourceManagerView: View {
                     .buttonStyle(PlainButtonStyle())
                 }
                 Spacer()
+            }
+
+            if let speed = speed {
+                HStack(spacing: 8) {
+                    Text("响应")
+                        .font(.system(size: 10))
+                        .foregroundColor(Theme.sub2)
+                    Text(speed.display)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(speed.testing ? Theme.gold : (speed.ok ? Theme.cyan : Theme.red))
+                        .lineLimit(1)
+                    Spacer()
+                }
             }
         }
         .padding(12)

@@ -23,6 +23,28 @@ enum APIError: LocalizedError {
     }
 }
 
+/// 数据源测速结果：耗时 + 返回条数，失败时展示简短原因。
+struct SourceSpeedResult {
+    let latencyMs: Int
+    let count: Int
+    let error: String?
+    let testing: Bool
+
+    init(latencyMs: Int = 0, count: Int = 0, error: String? = nil, testing: Bool = false) {
+        self.latencyMs = latencyMs
+        self.count = count
+        self.error = error
+        self.testing = testing
+    }
+
+    var ok: Bool { !testing && error == nil && count > 0 }
+    var display: String {
+        if testing { return "测速中…" }
+        if let error = error { return error }
+        return count > 0 ? "\(latencyMs)ms · \(count)条" : "无数据"
+    }
+}
+
 final class APIClient {
     static let shared = APIClient()
 
@@ -170,6 +192,26 @@ final class APIClient {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("okhttp/4.9.0", forHTTPHeaderField: "User-Agent")
         return (try? await perform(request)) ?? Data()
+    }
+
+    // MARK: 数据源测速
+
+    /// 测速走与上新一致的链路（代理优先、直连兜底），统计响应耗时与返回条数。
+    func testSpeed(source: SourceConfig) async -> SourceSpeedResult {
+        let base = source.url.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !base.isEmpty else {
+            return SourceSpeedResult(error: "地址为空")
+        }
+        let start = Date()
+        let data = await fetchVodData(target: base + "?ac=videolist&pg=1")
+        let cost = Int(Date().timeIntervalSince(start) * 1000)
+        guard !data.isEmpty,
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let list = root["list"] as? [[String: Any]] else {
+            return SourceSpeedResult(latencyMs: cost, error: "无数据")
+        }
+        return SourceSpeedResult(latencyMs: cost, count: list.count)
     }
 
     /// 规范化上架时间：真实字段是 vod_time / vod_pubdate / vod_time_add（Unix 秒）。

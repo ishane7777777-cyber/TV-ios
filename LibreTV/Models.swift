@@ -37,7 +37,10 @@ struct SourceConfig: Identifiable, Codable, Hashable {
         SourceConfig(key: "dytt", name: "电影天堂", url: "http://caiji.dyttzyapi.com/api.php/provide/vod", detail: "http://caiji.dyttzyapi.com"),
         SourceConfig(key: "md", name: "魔都资源", url: "https://www.mdzyapi.com/api.php/provide/vod", detail: "https://www.mdzyapi.com"),
         SourceConfig(key: "my", name: "猫眼资源", url: "https://api.maoyanapi.top/api.php/provide/vod", detail: "https://www.maoyanzy.com"),
-        SourceConfig(key: "js", name: "极速资源", url: "https://jszyapi.com/api.php/provide/vod", detail: "https://jszyapi.com")
+        SourceConfig(key: "js", name: "极速资源", url: "https://jszyapi.com/api.php/provide/vod", detail: "https://jszyapi.com"),
+        SourceConfig(key: "gs", name: "光速资源", url: "https://api.guangsuapi.com/api.php/provide/vod", detail: "https://api.guangsuapi.com"),
+        SourceConfig(key: "wj", name: "无尽资源", url: "https://api.wujinapi.me/api.php/provide/vod", detail: "https://api.wujinapi.me"),
+        SourceConfig(key: "huya", name: "虎牙资源", url: "https://www.huyaapi.com/api.php/provide/vod", detail: "https://www.huyaapi.com")
     ]
 }
 
