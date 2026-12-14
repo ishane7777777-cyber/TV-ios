@@ -24,19 +24,12 @@ struct ContentView: View {
                 }
                 .tag(1)
 
-            SearchView()
-                .tabItem {
-                    Image(systemName: "magnifyingglass")
-                    Text("搜索")
-                }
-                .tag(2)
-
             ProfileView()
                 .tabItem {
-                    Image(systemName: selection == 3 ? "person.fill" : "person")
+                    Image(systemName: selection == 2 ? "person.fill" : "person")
                     Text("我的")
                 }
-                .tag(3)
+                .tag(2)
         }
         .accentColor(Theme.cyan)
         .environmentObject(store)

@@ -16,7 +16,6 @@ struct HomeView: View {
     @State private var errorMessage: String?
     @State private var loadToken = UUID()
     @State private var route: HomeRoute?
-    @State private var showSearch = false
     @State private var heroIndex = 0
     @State private var heroTimer: Timer?
 
@@ -109,7 +108,7 @@ struct HomeView: View {
                                     )
                                 }
 
-                                sectionTitle("继续观看", action: "观看记录") { selection = 3 }
+                                sectionTitle("继续观看", action: "观看记录") { selection = 2 }
                                     .padding(.top, 26)
                                     .padding(.bottom, 12)
                                 continueRow
@@ -139,13 +138,6 @@ struct HomeView: View {
             .navigationBarHidden(true)
         }
         .navigationViewStyle(StackNavigationViewStyle())
-        .fullScreenCover(isPresented: $showSearch) {
-            NavigationView {
-                SearchContentView(autoFocus: true)
-            }
-            .navigationViewStyle(StackNavigationViewStyle())
-            .preferredColorScheme(.dark)
-        }
         .task {
             await load()
             startHeroTimer()
@@ -198,7 +190,7 @@ struct HomeView: View {
                     .foregroundColor(Theme.sub2)
             }
             Spacer()
-            Button(action: { selection = 3 }) {
+            Button(action: { selection = 2 }) {
                 ZStack {
                     Circle()
                         .fill(LinearGradient(colors: [Theme.card2, Theme.panel], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -239,7 +231,10 @@ struct HomeView: View {
     }
 
     private var searchEntry: some View {
-        Button(action: { showSearch = true }) {
+        Button(action: {
+            store.focusDiscoverSearch = true
+            selection = 1
+        }) {
             HStack(spacing: 11) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 17, weight: .semibold))

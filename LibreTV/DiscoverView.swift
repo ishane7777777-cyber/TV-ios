@@ -3,7 +3,6 @@ import SwiftUI
 struct DiscoverView: View {
     @EnvironmentObject private var store: AppStore
 
-    // 上新浏览状态（两级分类）
     @State private var topCategory = "all"
     @State private var subCategory = "all"
     @State private var items: [SearchItem] = []
@@ -11,7 +10,6 @@ struct DiscoverView: View {
     @State private var isLoadingMore = false
     @State private var errorMessage: String?
 
-    // 搜索状态
     @State private var query = ""
     @State private var groups: [SearchGroup] = []
     @State private var isSearching = false
@@ -22,9 +20,9 @@ struct DiscoverView: View {
     @State private var searchToken = UUID()
 
     private let columns = [
-        GridItem(.flexible(), spacing: 11),
-        GridItem(.flexible(), spacing: 11),
-        GridItem(.flexible(), spacing: 11)
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10),
+        GridItem(.flexible(), spacing: 10)
     ]
 
     private var visible: [SearchItem] {
@@ -36,20 +34,20 @@ struct DiscoverView: View {
             ZStack {
                 AppBackground()
                 VStack(spacing: 0) {
-                    // 固定顶部：标题 + 搜索框（+ 未搜索时的分类栏）
-                    VStack(alignment: .leading, spacing: 12) {
-                        header
+                    VStack(alignment: .leading, spacing: 0) {
+                        brandRow
+                        discoverTitle
                         searchBar
                         if !hasSearched {
-                            topFilterRow
+                            segCategories
                             if topCategory == "movie" || topCategory == "tv" {
-                                subFilterRow
+                                subChips
                             }
                         }
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 8)
-                    .padding(.bottom, 6)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+                    .padding(.bottom, 8)
                     .background(Theme.bg.opacity(0.96))
 
                     if hasSearched {
@@ -68,38 +66,83 @@ struct DiscoverView: View {
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
-        .task { await load() }
+        .task {
+            await load()
+            if store.focusDiscoverSearch {
+                store.focusDiscoverSearch = false
+                searchFocused = true
+            }
+        }
+        .onChange(of: store.focusDiscoverSearch) { _, focus in
+            if focus {
+                store.focusDiscoverSearch = false
+                searchFocused = true
+            }
+        }
         .onDisappear { searchFocused = false }
     }
 
     // MARK: 顶部
 
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("发现")
-                    .font(.system(size: 28, weight: .heavy))
+    private var brandRow: some View {
+        HStack(spacing: 10) {
+            BrandMark(size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("MyTV")
+                    .font(.system(size: 15, weight: .heavy))
                     .foregroundColor(Theme.text)
-                Text("采集站上新 · 分类浏览 · 全网搜索")
-                    .font(.system(size: 12))
-                    .foregroundColor(Theme.sub)
+                Text("PREMIUM CINEMA")
+                    .font(.system(size: 9, weight: .bold))
+                    .tracking(2)
+                    .foregroundColor(Theme.sub2)
             }
             Spacer()
-            Image(systemName: "sparkles")
-                .font(.system(size: 18, weight: .light))
-                .foregroundColor(Theme.violet)
         }
-        .padding(.top, 8)
+    }
+
+    private var discoverTitle: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 0) {
+                    Text("发")
+                        .font(.system(size: 31, weight: .heavy))
+                        .foregroundColor(Theme.text)
+                    Text("现")
+                        .font(.system(size: 31, weight: .heavy))
+                        .foregroundStyle(Theme.gradient)
+                }
+                Text("采集站实时上新 · 分类浏览 · 全网搜索")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(Theme.sub2)
+            }
+            Spacer()
+            Button(action: { Task { await load() } }) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 11)
+                        .fill(Color.white.opacity(0.05))
+                        .frame(width: 34, height: 34)
+                    RoundedRectangle(cornerRadius: 11)
+                        .stroke(Theme.line, lineWidth: 1)
+                        .frame(width: 34, height: 34)
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Theme.cyan)
+                }
+            }
+            .buttonStyle(PlainButtonStyle())
+            .padding(.bottom, 4)
+        }
+        .padding(.top, 20)
     }
 
     private var searchBar: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 9) {
+        HStack(spacing: 9) {
+            HStack(spacing: 11) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(Theme.sub)
-                TextField("搜索电影、剧集、演员", text: $query)
-                    .font(.system(size: 13))
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(Theme.cyan)
+                TextField("搜索电影、剧集、演员…", text: $query)
+                    .font(.system(size: 12.5))
                     .foregroundColor(Theme.text)
                     .accentColor(Theme.cyan)
                     .autocapitalization(.none)
@@ -111,81 +154,122 @@ struct DiscoverView: View {
                 if !query.isEmpty {
                     Button(action: { query = ""; resetSearch() }) {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 14))
+                            .font(.system(size: 15))
                             .foregroundColor(Theme.sub2)
                     }
+                    .buttonStyle(PlainButtonStyle())
                 }
             }
             .padding(.horizontal, 14)
-            .frame(height: 46)
+            .frame(height: 48)
             .background(Color.white.opacity(0.055))
             .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .stroke(Theme.line, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 15)
+                    .stroke(Theme.cyan.opacity(0.5), lineWidth: 1)
             )
-            .cornerRadius(14)
+            .cornerRadius(15)
 
             Button(action: { runSearch(immediately: true) }) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12)
+                    RoundedRectangle(cornerRadius: 15)
                         .fill(Theme.gradient)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 48, height: 48)
                     Image(systemName: "arrow.right")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundColor(Color(hex: 0x06121A))
                 }
             }
             .buttonStyle(PlainButtonStyle())
         }
+        .padding(.top, 14)
     }
 
-    private var topFilterRow: some View {
+    private var segCategories: some View {
+        HStack(spacing: 5) {
+            ForEach(LatestFeed.topCategories) { cat in
+                let on = topCategory == cat.id
+                Button(action: {
+                    topCategory = cat.id
+                    subCategory = "all"
+                }) {
+                    HStack(spacing: 6) {
+                        Image(systemName: topIcon(cat.id))
+                            .font(.system(size: 14, weight: .semibold))
+                        Text(cat.title)
+                            .font(.system(size: 12, weight: .bold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .foregroundColor(on ? Theme.cyan : Theme.sub)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11)
+                            .fill(on ? Theme.card2 : Color.white.opacity(0.04))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11)
+                            .stroke(on ? Theme.cyan.opacity(0.42) : Theme.line, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+        }
+        .padding(5)
+        .background(Color.white.opacity(0.04))
+        .cornerRadius(15)
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(Theme.line, lineWidth: 1))
+        .padding(.top, 18)
+    }
+
+    private func topIcon(_ id: String) -> String {
+        switch id {
+        case "movie": return "film"
+        case "tv": return "tv"
+        case "variety": return "sparkles"
+        default: return "square.grid.2x2"
+        }
+    }
+
+    private var subChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(LatestFeed.topCategories) { cat in
-                    Button(action: {
-                        topCategory = cat.id
-                        subCategory = "all"
-                    }) {
-                        ChipView(title: cat.title, isOn: topCategory == cat.id)
+                ForEach(LatestFeed.subCategories) { cat in
+                    let on = subCategory == cat.id
+                    Button(action: { subCategory = cat.id }) {
+                        Text(cat.title)
+                            .font(.system(size: 11, weight: on ? .heavy : .medium))
+                            .foregroundColor(on ? Color(hex: 0x06121A) : Theme.sub)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(on ? AnyView(Theme.gradient) : AnyView(Color.white.opacity(0.035)))
+                            .cornerRadius(50)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 50)
+                                    .stroke(on ? Color.clear : Theme.line, lineWidth: 1)
+                            )
                     }
                     .buttonStyle(PlainButtonStyle())
                 }
             }
         }
-    }
-
-    private var subFilterRow: some View {
-        HStack(spacing: 7) {
-            Text("地区")
-                .font(.system(size: 11))
-                .foregroundColor(Theme.sub2)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 7) {
-                    ForEach(LatestFeed.subCategories) { cat in
-                        Button(action: { subCategory = cat.id }) {
-                            ChipView(title: cat.title, isOn: subCategory == cat.id)
-                        }
-                        .buttonStyle(PlainButtonStyle())
-                    }
-                }
-            }
-        }
+        .padding(.top, 11)
     }
 
     // MARK: 上新网格
 
     private var browseGrid: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("采集站实时收录 · 按上架时间排序")
-                    .font(.system(size: 11))
-                    .foregroundColor(Theme.sub2)
-                    .padding(.top, 8)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 7) {
+                    Circle().fill(Theme.cyan).frame(width: 6, height: 6)
+                    Text("\(store.enabledSources.count) 个源实时聚合 · 按上架时间排序")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Theme.sub2)
+                    Spacer()
+                }
+                .padding(.top, 8)
 
                 if isLoading && items.isEmpty {
                     LoadingStateView(text: "正在发现好片")
-                        .padding(.top, 30)
+                        .padding(.top, 20)
                 } else if let error = errorMessage, items.isEmpty {
                     MessageStateView(
                         icon: "wifi.exclamationmark",
@@ -201,46 +285,105 @@ struct DiscoverView: View {
                         message: "换个分类看看，或点右上角刷新"
                     )
                 } else {
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
                         ForEach(visible) { item in
                             NavigationLink(destination: DetailView(
                                 initial: item,
                                 alternatives: [item]
                             )) {
-                                PosterCard(
-                                    title: item.name,
-                                    subtitle: LatestFeed.formatAddTime(item.addtime),
-                                    cover: item.pic,
-                                    tag: LatestFeed.badgeOf(item)
-                                )
+                                feedPoster(item)
                             }
                             .buttonStyle(PlainButtonStyle())
                         }
                     }
-                    if LatestFeed.canLoadMore() {
-                        Button(action: { Task { await loadMore() } }) {
+                    Button(action: { Task { await loadMore() } }) {
+                        HStack(spacing: 7) {
+                            Image(systemName: "plus.circle")
+                                .font(.system(size: 13, weight: .semibold))
                             Text(isLoadingMore ? "加载中..." : "加载更多")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(Theme.cyan)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 42)
-                                .background(Color.white.opacity(0.05))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .stroke(Theme.line, lineWidth: 1)
-                                )
-                                .cornerRadius(12)
+                                .font(.system(size: 11.5, weight: .bold))
                         }
-                        .buttonStyle(PlainButtonStyle())
-                        .disabled(isLoadingMore)
+                        .foregroundColor(Theme.cyan)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 42)
+                        .background(Color.white.opacity(0.045))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(Theme.lineStrong, lineWidth: 1)
+                        )
+                        .cornerRadius(12)
                     }
+                    .buttonStyle(PlainButtonStyle())
+                    .disabled(isLoadingMore)
+                    .padding(.top, 6)
                 }
+
+                Text("内容由多平台实时聚合 · 每日更新")
+                    .font(.system(size: 9.5))
+                    .foregroundColor(Theme.sub2)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 12)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 20)
             .padding(.bottom, 30)
         }
         .refreshable { await load() }
         .simultaneousGesture(TapGesture().onEnded { searchFocused = false })
+    }
+
+    @ViewBuilder
+    private func feedPoster(_ item: SearchItem) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .bottomLeading) {
+                RemoteImage(urlString: item.pic)
+                    .frame(height: 132)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                    .cornerRadius(13)
+                LinearGradient(
+                    colors: [Color.clear, Color(hex: 0x05070B).opacity(0.7)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .cornerRadius(13)
+
+                VStack {
+                    HStack {
+                        Text("NEW")
+                            .font(.system(size: 8, weight: .heavy))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Theme.gradient)
+                            .cornerRadius(5)
+                        Spacer()
+                    }
+                    Spacer()
+                    Text(item.sourceName)
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundColor(Color(hex: 0xDCE4EF))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Color(hex: 0x05070B).opacity(0.6))
+                        .cornerRadius(4)
+                }
+                .padding(7)
+            }
+            .overlay(RoundedRectangle(cornerRadius: 13).stroke(Theme.line, lineWidth: 1))
+
+            Text(item.name)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(Theme.text)
+                .lineLimit(1)
+                .padding(.top, 7)
+            Text(LatestFeed.formatAddTime(item.addtime).isEmpty
+                ? LatestFeed.badgeOf(item)
+                : LatestFeed.formatAddTime(item.addtime))
+                .font(.system(size: 9))
+                .foregroundColor(Theme.sub2)
+                .lineLimit(1)
+                .padding(.top, 3)
+        }
     }
 
     private var categoryTitle: String {
@@ -255,10 +398,18 @@ struct DiscoverView: View {
 
     private var searchResults: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 7) {
+                    Circle().fill(Theme.cyan).frame(width: 6, height: 6)
+                    Text("在 \(store.enabledSources.count) 个源中找到 \(groups.count) 组结果 · 点击进详情播放")
+                        .font(.system(size: 11))
+                        .foregroundColor(Theme.sub)
+                    Spacer()
+                }
+
                 if isSearching {
                     LoadingStateView(text: "正在 \(store.enabledSources.count) 个源中搜索")
-                        .padding(.top, 20)
+                        .padding(.top, 10)
                 } else if let error = searchError {
                     MessageStateView(
                         icon: "exclamationmark.triangle",
@@ -274,12 +425,6 @@ struct DiscoverView: View {
                         message: "换个关键词试试，或检查是否启用了数据源"
                     )
                 } else {
-                    HStack {
-                        Text("找到 \(groups.count) 个结果 · 点击进详情播放")
-                            .font(.system(size: 12))
-                            .foregroundColor(Theme.sub)
-                        Spacer()
-                    }
                     ForEach(groups) { group in
                         NavigationLink(destination: DetailView(
                             initial: group.first,
@@ -289,9 +434,15 @@ struct DiscoverView: View {
                         }
                         .buttonStyle(PlainButtonStyle())
                     }
+                    Text("结果来自你启用的数据源，播放速度取决于源站")
+                        .font(.system(size: 10))
+                        .foregroundColor(Theme.sub2)
+                        .frame(maxWidth: .infinity)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 6)
                 }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 20)
             .padding(.top, 14)
             .padding(.bottom, 30)
         }

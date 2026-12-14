@@ -32,15 +32,31 @@ enum Theme {
     static let corner: CGFloat = 18
 
     static func applyAppearance() {
+        // 液态玻璃 Dock：半透明底色 + 系统超薄材质模糊 + 顶部高光细线
         let tab = UITabBarAppearance()
-        tab.configureWithOpaqueBackground()
-        tab.backgroundColor = UIColor(red: 0.027, green: 0.035, blue: 0.051, alpha: 0.98)
-        tab.shadowColor = UIColor.white.withAlphaComponent(0.08)
+        tab.configureWithDefaultBackground()
+        tab.backgroundColor = UIColor(red: 0.04, green: 0.055, blue: 0.08, alpha: 0.62)
+        if #available(iOS 15.0, *) {
+            tab.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+        } else {
+            tab.backgroundEffect = UIBlurEffect(style: .dark)
+        }
+        tab.shadowColor = UIColor.white.withAlphaComponent(0.10)
+        tab.shadowOffset = CGSize(width: 0, height: -0.5)
+        let idle = UIColor(red: 0.373, green: 0.420, blue: 0.494, alpha: 1)
+        let active = UIColor(red: 0.133, green: 0.827, blue: 0.933, alpha: 1)
+        var item = tab.stackedLayoutAppearance
+        item.normal.iconColor = idle
+        item.normal.titleTextAttributes = [.foregroundColor: idle]
+        item.selected.iconColor = active
+        item.selected.titleTextAttributes = [.foregroundColor: active]
+        tab.stackedLayoutAppearance = item
         UITabBar.appearance().standardAppearance = tab
         if #available(iOS 15.0, *) {
             UITabBar.appearance().scrollEdgeAppearance = tab
         }
         UITabBar.appearance().tintColor = UIColor(red: 0.13, green: 0.83, blue: 0.93, alpha: 1)
+        UITabBar.appearance().isTranslucent = true
 
         let nav = UINavigationBarAppearance()
         nav.configureWithTransparentBackground()

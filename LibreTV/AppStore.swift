@@ -15,6 +15,9 @@ final class AppStore: ObservableObject {
         didSet { UserDefaults.standard.set(filterAdult, forKey: Keys.filterAdult) }
     }
 
+    /// 首页搜索入口跳到发现页时置位，发现页消费后清零（纯 UI 状态，不持久化）
+    @Published var focusDiscoverSearch = false
+
     private enum Keys {
         static let sources = "libretv.sources.v1"
         static let favorites = "libretv.favorites.v1"
