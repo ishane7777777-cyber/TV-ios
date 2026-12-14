@@ -116,19 +116,107 @@ struct AppBackground: View {
 struct BrandMark: View {
     var size: CGFloat = 26
 
+    private var scale: CGFloat { size / 200 }
+
+    private func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        CGPoint(x: x * scale, y: y * scale)
+    }
+
+    private func triangle(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint) -> Path {
+        var path = Path()
+        path.move(to: a)
+        path.addLine(to: b)
+        path.addLine(to: c)
+        path.closeSubpath()
+        return path
+    }
+
+    private func line(_ a: CGPoint, _ b: CGPoint) -> Path {
+        var path = Path()
+        path.move(to: a)
+        path.addLine(to: b)
+        return path
+    }
+
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                .fill(Color.black)
-                .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                        .stroke(Color.white.opacity(0.16), lineWidth: 1)
+            // 深空底
+            RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: 0x17263D), Color(hex: 0x0A121E), Color(hex: 0x03060B)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
                 )
-            Text("My")
-                .font(.system(size: size * 0.44, weight: .black))
-                .italic()
-                .foregroundStyle(Theme.gradient)
+
+            // 投影
+            triangle(pt(75, 61), pt(160, 106), pt(75, 153))
+                .fill(Color.black.opacity(0.62))
+
+            // 左折面：青 → 紫
+            triangle(pt(70, 54), pt(112, 99), pt(70, 146))
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: 0x22D3EE), Color(hex: 0x5457E8)],
+                        startPoint: UnitPoint(x: 0, y: 0),
+                        endPoint: UnitPoint(x: 1, y: 1)
+                    )
+                )
+
+            // 右折面：紫 → 粉
+            triangle(pt(112, 99), pt(155, 99), pt(70, 146))
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: 0x7C6CF6), Color(hex: 0xA855F7), Color(hex: 0xEC4899)],
+                        startPoint: UnitPoint(x: 0, y: 0),
+                        endPoint: UnitPoint(x: 1, y: 0)
+                    )
+                )
+
+            // 上折面：高光青
+            triangle(pt(70, 54), pt(112, 99), pt(155, 99))
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: 0xA8F8FF), Color(hex: 0x22D3EE), Color(hex: 0x7C6CF6)],
+                        startPoint: UnitPoint(x: 0, y: 0),
+                        endPoint: UnitPoint(x: 1, y: 1)
+                    )
+                )
+
+            // 折面描边
+            Path { path in
+                path.move(to: pt(70, 54))
+                path.addLine(to: pt(112, 99))
+                path.addLine(to: pt(155, 99))
+                path.addLine(to: pt(70, 146))
+                path.closeSubpath()
+            }
+            .stroke(
+                LinearGradient(
+                    colors: [Color.white.opacity(0.78), Color.white.opacity(0.2), Color.white.opacity(0.05)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: 2.4 * scale
+            )
+
+            // 顶部高光线
+            line(pt(78, 67), pt(108, 96))
+                .stroke(
+                    Color.white.opacity(0.42),
+                    style: StrokeStyle(lineWidth: 3 * scale, lineCap: .round)
+                )
+            line(pt(118, 103), pt(142, 103))
+                .stroke(
+                    Color.white.opacity(0.16),
+                    style: StrokeStyle(lineWidth: 2 * scale, lineCap: .round)
+                )
         }
         .frame(width: size, height: size)
+        .overlay(
+            RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+                .stroke(Color.white.opacity(0.16), lineWidth: 1)
+        )
     }
 }
