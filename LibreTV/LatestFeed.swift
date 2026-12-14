@@ -5,9 +5,10 @@ import Foundation
 enum LatestFeed {
 
     private static let cacheTTL: TimeInterval = 30 * 60
-    private static let maxSources = 6
+    private static let maxSources = 12   // 走服务端代理后源可达性高，让所有启用源参与，避免单源依赖
     private static let homeLimit = 60
-    private static let maxPages = 6
+    private static let maxPages = 12
+    private static let prefetchPages = 4 // 首屏预拉页数：池子够大，各分类才有充足内容
 
     private static var cached: [SearchItem] = []
     private static var cachedAt: Date = .distantPast
@@ -25,11 +26,18 @@ enum LatestFeed {
         if !forceRefresh && !cached.isEmpty && now.timeIntervalSince(cachedAt) < cacheTTL {
             return cached
         }
-        let fresh = await fetchPage(sources: sources, filterAdult: filterAdult, page: 1)
+        // 首屏预拉多页：单源单页仅 20 条且动漫占比高，预拉多页并跨源合并后，
+        // 电影/电视剧/综艺 各分类才有充足内容。fetchPage 内部已并发所有源，
+        // 这里顺序拉各页以避免额外的并发语法风险。全部源失败时保留旧缓存兜底。
+        var collected: [[SearchItem]] = []
+        for p in 1...prefetchPages {
+            collected.append(await fetchPage(sources: sources, filterAdult: filterAdult, page: p))
+        }
+        let fresh = merge(existing: [], incoming: collected.flatMap { $0 })
         if !fresh.isEmpty {
             cached = fresh
             cachedAt = Date()
-            pagesLoaded = 1
+            pagesLoaded = prefetchPages
         }
         return cached
     }

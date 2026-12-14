@@ -112,26 +112,23 @@ final class APIClient {
         }
     }
 
-    // MARK: 采集源最近上新（直连 Apple CMS videolist）
+    // MARK: 采集源最近上新（Apple CMS videolist，走服务端代理）
 
-    /// 直连采集源 `?ac=videolist&pg=N`，默认按 vod_addtime 倒序，即各站实时上新。
-    func fetchLatest(source: SourceConfig, page: Int = 1, filterAdult: Bool = true) async throws -> [SearchItem] {
+    /// 读取采集站最新列表。优先走聚合服务端代理（服务端可达性远好于客户端直连，
+    /// 实测客户端多数源因证书/网络失败，服务端代理全部可用），失败再回退直连。
+    func fetchLatest(source: SourceConfig, page: Int = 1, filterAdult: Bool = true, typeId: String? = nil) async throws -> [SearchItem] {
         let base = source.url.trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard !base.isEmpty, let baseURL = URL(string: base) else { throw APIError.invalidURL }
+        guard !base.isEmpty else { throw APIError.invalidURL }
 
-        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
-        components?.queryItems = [
-            URLQueryItem(name: "ac", value: "videolist"),
-            URLQueryItem(name: "pg", value: String(page))
-        ]
-        guard let url = components?.url else { throw APIError.invalidURL }
-        var request = URLRequest(url: url)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("okhttp/4.9.0", forHTTPHeaderField: "User-Agent")
+        var query = "ac=videolist&pg=\(page)"
+        if let typeId = typeId, !typeId.isEmpty {
+            query += "&t=\(typeId)"
+        }
+        let target = base + "?" + query
+        let data = await fetchVodData(target: target)
 
-        let data = try await perform(request)
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let list = root["list"] as? [[String: Any]] else {
             return []
         }
@@ -150,9 +147,48 @@ final class APIClient {
                 year: Self.stringValue(item["vod_year"]),
                 area: Self.stringValue(item["vod_area"]),
                 remarks: Self.stringValue(item["vod_remarks"]),
-                addtime: Self.stringValue(item["vod_addtime"])
+                addtime: Self.normalizeTime(item)
             )
         }
+    }
+
+    /// 先经服务端代理 `/api/proxy?url=`，失败回退客户端直连。
+    private func fetchVodData(target: String) async -> Data {
+        if let encoded = target.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+           let proxyURL = URL(string: base + "/api/proxy?url=" + encoded) {
+            var proxyRequest = URLRequest(url: proxyURL)
+            proxyRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+            if let data = try? await perform(proxyRequest),
+               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               root["list"] != nil {
+                return data
+            }
+        }
+        // 回退：客户端直连
+        guard let url = URL(string: target) else { return Data() }
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("okhttp/4.9.0", forHTTPHeaderField: "User-Agent")
+        return (try? await perform(request)) ?? Data()
+    }
+
+    /// 规范化上架时间：真实字段是 vod_time / vod_pubdate / vod_time_add（Unix 秒）。
+    /// 旧代码误读 vod_addtime（不存在），导致排序失效。
+    private static func normalizeTime(_ item: [String: Any]) -> String {
+        if let t = item["vod_time"] as? String, t.count >= 10 { return t }
+        if let p = item["vod_pubdate"] as? String, !p.isEmpty { return p }
+        if let raw = item["vod_time_add"] {
+            let secs: TimeInterval?
+            if let n = raw as? NSNumber { secs = n.doubleValue }
+            else if let s = raw as? String { secs = Double(s) }
+            else { secs = nil }
+            if let s = secs, s > 0 {
+                let d = Date(timeIntervalSince1970: s)
+                let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+                return f.string(from: d)
+            }
+        }
+        return ""
     }
 
     private static func isAdult(name: String, typeName: String) -> Bool {
