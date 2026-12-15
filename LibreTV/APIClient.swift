@@ -63,8 +63,13 @@ final class APIClient {
 
     // MARK: 搜索
 
-    func search(keyword: String, sources: [SourceConfig], filterAdult: Bool) async throws -> [SearchItem] {
+    private static let fastSourceCount = 5
+
+    /// 聚合服务对传入源做 fan-out 并统一返回，源越少越快。按健康度分批。
+    private func searchBatch(keyword: String, sources: [SourceConfig], filterAdult: Bool) async throws -> [SearchItem] {
+        guard !sources.isEmpty else { return [] }
         guard let url = URL(string: base + "/api/search") else { throw APIError.invalidURL }
+        let started = Date()
 
         let payload: [String: Any] = [
             "wd": keyword,
@@ -79,18 +84,18 @@ final class APIClient {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
 
-        let data = try await perform(request)
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw APIError.decoding("搜索数据格式异常")
-        }
-        if let message = root["error"] as? String, !message.isEmpty {
-            throw APIError.server(message)
-        }
-        guard let list = root["list"] as? [[String: Any]] else {
-            return []
-        }
-        let listData = try JSONSerialization.data(withJSONObject: list)
         do {
+            let data = try await perform(request)
+            guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw APIError.decoding("搜索数据格式异常")
+            }
+            if let message = root["error"] as? String, !message.isEmpty {
+                throw APIError.server(message)
+            }
+            let cost = Date().timeIntervalSince(started) * 1000
+            for s in sources { AppStore.shared.recordSourceResult(key: s.key, ok: true, latencyMs: cost) }
+            guard let list = root["list"] as? [[String: Any]] else { return [] }
+            let listData = try JSONSerialization.data(withJSONObject: list)
             let decoded = try JSONDecoder().decode([SearchItem].self, from: listData)
             return decoded.map { item in
                 var copy = item
@@ -101,8 +106,66 @@ final class APIClient {
                 return copy
             }
         } catch {
-            throw APIError.decoding(error.localizedDescription)
+            for s in sources { AppStore.shared.recordSourceResult(key: s.key, ok: false, latencyMs: 20000) }
+            throw error
         }
+    }
+
+    /// 兼容旧调用：全源搜索一次（内部已按健康度排序）。
+    func search(keyword: String, sources: [SourceConfig], filterAdult: Bool) async throws -> [SearchItem] {
+        try await searchBatch(keyword: keyword, sources: AppStore.shared.rankedSources(sources), filterAdult: filterAdult)
+    }
+
+    /// 渐进式搜索：先返回快源首批，慢源后台补量后通过 onAppend 回传合并结果。
+    /// 命中缓存立即返回缓存并后台刷新。
+    func searchStaged(
+        keyword: String,
+        sources: [SourceConfig],
+        filterAdult: Bool,
+        onAppend: @escaping ([SearchItem]) -> Void
+    ) async throws -> [SearchItem] {
+        let store = AppStore.shared
+        let cacheKey = store.searchCacheKey(keyword: keyword, filterAdult: filterAdult)
+        if let cached = store.cachedSearch(key: cacheKey) {
+            let ranked = store.rankedSources(sources)
+            Task {
+                await self.refresh(keyword: keyword, sources: ranked, filterAdult: filterAdult,
+                                   cacheKey: cacheKey, existing: cached, onAppend: onAppend)
+            }
+            return cached
+        }
+        let ranked = store.rankedSources(sources)
+        let fast = Array(ranked.prefix(APIClient.fastSourceCount))
+        let slow = Array(ranked.dropFirst(APIClient.fastSourceCount))
+        let first = (try? await searchBatch(keyword: keyword, sources: fast, filterAdult: filterAdult))
+            ?? (try? await searchBatch(keyword: keyword, sources: ranked, filterAdult: filterAdult))
+            ?? []
+        if !first.isEmpty { store.cacheSearch(key: cacheKey, items: first) }
+        if !slow.isEmpty {
+            Task {
+                await self.refresh(keyword: keyword, sources: slow, filterAdult: filterAdult,
+                                   cacheKey: cacheKey, existing: first, onAppend: onAppend)
+            }
+        }
+        return first
+    }
+
+    private func refresh(
+        keyword: String,
+        sources: [SourceConfig],
+        filterAdult: Bool,
+        cacheKey: String,
+        existing: [SearchItem],
+        onAppend: @escaping ([SearchItem]) -> Void
+    ) async {
+        guard !sources.isEmpty else { return }
+        guard let more = try? await searchBatch(keyword: keyword, sources: sources, filterAdult: filterAdult),
+              !more.isEmpty else { return }
+        var seen = Set(existing.map { $0.sourceKey + $0.vodId })
+        let added = more.filter { seen.insert($0.sourceKey + $0.vodId).inserted }
+        let merged = existing + added
+        AppStore.shared.cacheSearch(key: cacheKey, items: merged)
+        await MainActor.run { onAppend(merged) }
     }
 
     // MARK: 详情
@@ -210,8 +273,10 @@ final class APIClient {
         guard !data.isEmpty,
               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let list = root["list"] as? [[String: Any]] else {
+            AppStore.shared.recordSourceResult(key: source.key, ok: false, latencyMs: 20000)
             return SourceSpeedResult(latencyMs: cost, error: "无数据")
         }
+        AppStore.shared.recordSourceResult(key: source.key, ok: !list.isEmpty, latencyMs: Double(cost))
         return SourceSpeedResult(latencyMs: cost, count: list.count)
     }
 

@@ -505,13 +505,17 @@ struct DiscoverView: View {
         searchError = nil
         hasSearched = true
         do {
-            let found = try await APIClient.shared.search(
+            let found = try await APIClient.shared.searchStaged(
                 keyword: keyword,
                 sources: store.enabledSources,
                 filterAdult: store.filterAdult
-            )
+            ) { merged in
+                guard self.searchToken == token else { return }
+                self.groups = AppStore.group(merged)
+            }
             guard searchToken == token else { return }
             groups = AppStore.group(found)
+            if found.isEmpty { searchError = "没有找到相关资源，换个关键词试试" }
         } catch {
             guard searchToken == token else { return }
             searchError = error.localizedDescription

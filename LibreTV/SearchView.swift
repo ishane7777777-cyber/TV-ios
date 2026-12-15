@@ -301,13 +301,17 @@ struct SearchContentView: View {
         errorMessage = nil
         hasSearched = true
         do {
-            let items = try await APIClient.shared.search(
+            let items = try await APIClient.shared.searchStaged(
                 keyword: keyword,
                 sources: store.enabledSources,
                 filterAdult: store.filterAdult
-            )
+            ) { merged in
+                guard self.searchToken == token else { return }
+                self.groups = AppStore.group(merged)
+            }
             guard searchToken == token else { return }
             groups = AppStore.group(items)
+            if items.isEmpty { errorMessage = "没有找到相关资源，换个关键词试试" }
         } catch {
             guard searchToken == token else { return }
             errorMessage = error.localizedDescription

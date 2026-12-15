@@ -2,6 +2,9 @@ import Foundation
 import Combine
 
 final class AppStore: ObservableObject {
+    /// 供数据层（APIClient）读写健康度与搜索缓存使用；UI 仍走 EnvironmentObject 注入实例。
+    static let shared = AppStore()
+
     @Published var sources: [SourceConfig] {
         didSet { persist(sources, key: Keys.sources) }
     }
@@ -23,6 +26,7 @@ final class AppStore: ObservableObject {
         static let favorites = "libretv.favorites.v1"
         static let history = "libretv.history.v1"
         static let filterAdult = "libretv.filterAdult"
+        static let sourceStats = "libretv.sourceStats.v1"
     }
 
     init() {
@@ -57,6 +61,11 @@ final class AppStore: ObservableObject {
             history = decoded.sorted { $0.updatedAt > $1.updatedAt }
         } else {
             history = []
+        }
+
+        if let data = defaults.data(forKey: Keys.sourceStats),
+           let decoded = try? JSONDecoder().decode([String: SourceStat].self, from: data) {
+            sourceStats = decoded
         }
     }
 
@@ -104,6 +113,61 @@ final class AppStore: ObservableObject {
 
     func resetSources() {
         sources = SourceConfig.bundled
+    }
+
+    // MARK: 源健康度与搜索缓存
+
+    struct SourceStat: Codable {
+        var ok: Int = 0
+        var fail: Int = 0
+        var latency: Double = 6000
+    }
+
+    private struct CachedSearch: Codable {
+        let at: TimeInterval
+        let items: [SearchItem]
+    }
+
+    private var sourceStats: [String: SourceStat] = [:]
+    private var searchCache: [String: CachedSearch] = [:]
+
+    func recordSourceResult(key: String, ok: Bool, latencyMs: Double) {
+        guard !key.isEmpty else { return }
+        var stat = sourceStats[key] ?? SourceStat()
+        if ok {
+            stat.ok += 1
+            stat.fail = max(0, stat.fail - 1)
+            if latencyMs > 0 {
+                stat.latency = stat.latency * 0.7 + latencyMs * 0.3
+            }
+        } else {
+            stat.fail += 1
+        }
+        sourceStats[key] = stat
+        persist(sourceStats, key: Keys.sourceStats)
+    }
+
+    func sourceScore(key: String) -> Int {
+        guard let s = sourceStats[key], s.ok + s.fail > 0 else { return 50 }
+        let rate = Double(s.ok) / Double(s.ok + s.fail)
+        return Int(rate * 100 - min(s.latency, 20000) / 300)
+    }
+
+    func rankedSources(_ list: [SourceConfig]) -> [SourceConfig] {
+        list.sorted { sourceScore(key: $0.key) > sourceScore(key: $1.key) }
+    }
+
+    func searchCacheKey(keyword: String, filterAdult: Bool) -> String {
+        "\(filterAdult ? 1 : 0)|\(keyword.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())"
+    }
+
+    func cachedSearch(key: String, ttl: TimeInterval = 600) -> [SearchItem]? {
+        guard let c = searchCache[key], Date().timeIntervalSince1970 - c.at < ttl else { return nil }
+        return c.items
+    }
+
+    func cacheSearch(key: String, items: [SearchItem]) {
+        searchCache[key] = CachedSearch(at: Date().timeIntervalSince1970, items: items)
     }
 
     // MARK: 收藏
