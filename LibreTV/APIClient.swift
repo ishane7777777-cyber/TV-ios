@@ -73,6 +73,7 @@ final class APIClient {
         ]
 
         var request = URLRequest(url: url)
+        request.timeoutInterval = 20
         request.httpMethod = "POST"
         request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -270,6 +271,7 @@ final class APIClient {
         guard let url = components?.url else { throw APIError.invalidURL }
 
         var request = URLRequest(url: url)
+        request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let data = try await perform(request)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -295,6 +297,7 @@ final class APIClient {
             throw APIError.invalidURL
         }
         var request = URLRequest(url: url)
+        request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
         request.setValue("https://movie.douban.com/", forHTTPHeaderField: "Referer")
@@ -333,6 +336,7 @@ final class APIClient {
             throw APIError.invalidURL
         }
         var request = URLRequest(url: url)
+        request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
         request.setValue("https://m.douban.com/", forHTTPHeaderField: "Referer")

@@ -229,7 +229,7 @@ struct DoubanItem: Identifiable, Codable, Hashable {
 
 /// 热度由豆瓣实时热门电视榜的排名决定；采集源只提供播放链接，
 /// 不参与热度判断（vod_hits 是站点计数/采集灌数，不是全网热度）。
-struct HotRankItem: Identifiable, Hashable {
+struct HotRankItem: Identifiable, Hashable, Codable {
     let rank: Int
     let doubanId: String
     let title: String
