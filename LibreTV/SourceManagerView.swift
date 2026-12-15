@@ -8,6 +8,8 @@ struct SourceManagerView: View {
     @State private var speedResults: [String: SourceSpeedResult] = [:]
     @State private var testingKeys: Set<String> = []
     @State private var testingAll = false
+    @State private var refreshingConfig = false
+    @State private var configMessage: String?
 
     private var fastestText: String? {
         guard let entry = speedResults.filter({ $0.value.ok })
@@ -50,6 +52,7 @@ struct SourceManagerView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     infoCard
+                    configSyncCard
 
                     HStack {
                         Text("全部数据源")
@@ -185,6 +188,85 @@ struct SourceManagerView: View {
                 .stroke(Theme.line, lineWidth: 1)
         )
         .cornerRadius(14)
+    }
+
+    private var configSyncCard: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(Theme.cyan)
+                .frame(width: 6, height: 6)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(store.sourceConfigVersion > 0
+                     ? "官方源配置 v\(store.sourceConfigVersion) · \(formattedConfigTime(store.sourceConfigUpdatedAt)) 更新"
+                     : "尚未同步远程配置，当前使用内置源")
+                    .font(.system(size: 10))
+                    .foregroundColor(Theme.sub)
+                if let message = configMessage {
+                    Text(message)
+                        .font(.system(size: 9))
+                        .foregroundColor(Theme.cyan)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 6)
+            Button(action: { refreshConfig() }) {
+                Text(refreshingConfig ? "同步中…" : "检查源更新")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(refreshingConfig ? Theme.sub2 : Theme.cyan)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Theme.cyan.opacity(refreshingConfig ? 0.05 : 0.14))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(Theme.cyan.opacity(0.3), lineWidth: 1)
+                    )
+                    .cornerRadius(8)
+            }
+            .buttonStyle(PlainButtonStyle())
+            .disabled(refreshingConfig)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Theme.cyan.opacity(0.06))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Theme.cyan.opacity(0.2), lineWidth: 1)
+        )
+        .cornerRadius(12)
+    }
+
+    private func refreshConfig() {
+        guard !refreshingConfig else { return }
+        refreshingConfig = true
+        configMessage = nil
+        Task {
+            let result = await store.refreshSources()
+            await MainActor.run {
+                refreshingConfig = false
+                if result.ok {
+                    configMessage = result.changed ? "已更新到 v\(result.version)" : "已是最新 v\(result.version)"
+                } else {
+                    configMessage = "同步失败：\(result.error ?? "网络异常")"
+                }
+            }
+        }
+    }
+
+    private func formattedConfigTime(_ iso: String) -> String {
+        let isoFormatter = ISO8601DateFormatter()
+        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var date = isoFormatter.date(from: iso)
+        if date == nil {
+            isoFormatter.formatOptions = [.withInternetDateTime]
+            date = isoFormatter.date(from: iso)
+        }
+        guard let parsed = date else {
+            return String(iso.prefix(16)).replacingOccurrences(of: "T", with: " ")
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "MM-dd HH:mm"
+        return formatter.string(from: parsed)
     }
 
     private func sourceCard(

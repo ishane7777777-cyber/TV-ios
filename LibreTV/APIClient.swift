@@ -61,6 +61,23 @@ final class APIClient {
         session = URLSession(configuration: config)
     }
 
+    // MARK: 远程源配置
+
+    static let sourceConfigURL = URL(string: "https://tv.19lab.top/api/sources")!
+
+    func fetchSourceConfig() async throws -> RemoteSourceConfig {
+        var request = URLRequest(url: APIClient.sourceConfigURL)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 7
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            throw URLError(.badServerResponse)
+        }
+        return try JSONDecoder().decode(RemoteSourceConfig.self, from: data)
+    }
+
     // MARK: 搜索
 
     private static let fastSourceCount = 5

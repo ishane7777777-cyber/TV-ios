@@ -21,12 +21,19 @@ final class AppStore: ObservableObject {
     /// 首页搜索入口跳到发现页时置位，发现页消费后清零（纯 UI 状态，不持久化）
     @Published var focusDiscoverSearch = false
 
+    /// 远程源配置版本信息（用于源管理页展示）
+    @Published private(set) var sourceConfigVersion: Int = 0
+    @Published private(set) var sourceConfigUpdatedAt: String = ""
+
+    private var remoteConfig: CachedRemoteConfig?
+
     private enum Keys {
         static let sources = "libretv.sources.v1"
         static let favorites = "libretv.favorites.v1"
         static let history = "libretv.history.v1"
         static let filterAdult = "libretv.filterAdult"
         static let sourceStats = "libretv.sourceStats.v1"
+        static let remoteConfig = "libretv.remoteConfig.v1"
     }
 
     init() {
@@ -66,6 +73,21 @@ final class AppStore: ObservableObject {
         if let data = defaults.data(forKey: Keys.sourceStats),
            let decoded = try? JSONDecoder().decode([String: SourceStat].self, from: data) {
             sourceStats = decoded
+        }
+
+        // 应用上次缓存的远程源配置（若有）
+        if let data = defaults.data(forKey: Keys.remoteConfig),
+           let cached = try? JSONDecoder().decode(CachedRemoteConfig.self, from: data),
+           !cached.sources.isEmpty {
+            remoteConfig = cached
+            sourceConfigVersion = cached.version
+            sourceConfigUpdatedAt = cached.updatedAt
+            sources = Self.mergeWithRemote(sources: sources, remote: cached.sources).sources
+        }
+
+        // 启动后静默拉取远程源配置，失败时继续使用本地缓存/内置源
+        Task { [weak self] in
+            _ = await self?.refreshSources()
         }
     }
 
@@ -112,7 +134,126 @@ final class AppStore: ObservableObject {
     }
 
     func resetSources() {
-        sources = SourceConfig.bundled
+        if let cached = remoteConfig, !cached.sources.isEmpty {
+            sources = cached.sources.map { source in
+                var next = source
+                next.isBuiltIn = true
+                return next
+            }
+        } else {
+            sources = SourceConfig.bundled
+        }
+    }
+
+    // MARK: 远程源配置
+
+    private struct MergeOutcome {
+        var sources: [SourceConfig]
+        var changed: Bool
+        var added: Int
+        var removed: Int
+    }
+
+    private static func mergeWithRemote(sources current: [SourceConfig], remote: [SourceConfig]) -> MergeOutcome {
+        let remoteKeys = Set(remote.map { $0.key })
+        let localBuiltin = Dictionary(
+            current.filter { $0.isBuiltIn }.map { ($0.key, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let custom = current.filter { !$0.isBuiltIn }
+        var added = 0
+        var removed = 0
+        var changed = false
+        var merged: [SourceConfig] = []
+        merged.reserveCapacity(remote.count + custom.count)
+        for r in remote {
+            if let local = localBuiltin[r.key] {
+                var next = r
+                next.isBuiltIn = true
+                next.enabled = r.enabled ? local.enabled : false
+                if local.name != r.name || local.url != r.url ||
+                    (local.detail ?? "") != (r.detail ?? "") || local.enabled != next.enabled {
+                    changed = true
+                }
+                merged.append(next)
+            } else {
+                var next = r
+                next.isBuiltIn = true
+                merged.append(next)
+                added += 1
+                changed = true
+            }
+        }
+        for key in localBuiltin.keys where !remoteKeys.contains(key) {
+            removed += 1
+            changed = true
+        }
+        merged.append(contentsOf: custom)
+        if merged != current { changed = true }
+        return MergeOutcome(sources: merged, changed: changed, added: added, removed: removed)
+    }
+
+    private func applyRemoteConfig(_ remote: RemoteSourceConfig) -> SourceRefreshResult {
+        let valid: [SourceConfig] = remote.sources.compactMap { raw in
+            let key = raw.key.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = raw.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let url = raw.url.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !key.isEmpty, !name.isEmpty, url.lowercased().hasPrefix("http") else { return nil }
+            let detail = raw.detail?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return SourceConfig(
+                key: key,
+                name: name,
+                url: url,
+                detail: (detail?.isEmpty ?? true) ? nil : detail,
+                enabled: raw.enabled,
+                isBuiltIn: true
+            )
+        }
+        guard !valid.isEmpty else {
+            return SourceRefreshResult(ok: false, version: sourceConfigVersion,
+                                       updatedAt: sourceConfigUpdatedAt, error: "源配置为空")
+        }
+        let outcome = Self.mergeWithRemote(sources: sources, remote: valid)
+        let listChanged = outcome.sources != sources
+        if listChanged { sources = outcome.sources }
+        let cached = CachedRemoteConfig(version: remote.version, updatedAt: remote.updatedAt,
+                                        fetchedAt: Date(), sources: valid)
+        remoteConfig = cached
+        sourceConfigVersion = remote.version
+        sourceConfigUpdatedAt = remote.updatedAt
+        persist(cached, key: Keys.remoteConfig)
+        return SourceRefreshResult(
+            ok: true,
+            changed: outcome.changed || listChanged,
+            added: outcome.added,
+            removed: outcome.removed,
+            version: remote.version,
+            updatedAt: remote.updatedAt
+        )
+    }
+
+    func refreshSources() async -> SourceRefreshResult {
+        do {
+            let remote = try await APIClient.shared.fetchSourceConfig()
+            return await MainActor.run { self.applyRemoteConfig(remote) }
+        } catch {
+            let message: String
+            if let urlError = error as? URLError {
+                switch urlError.code {
+                case .timedOut: message = "请求超时"
+                case .notConnectedToInternet, .networkConnectionLost: message = "网络不可用"
+                default: message = "网络异常"
+                }
+            } else if error is DecodingError {
+                message = "源配置格式异常"
+            } else {
+                message = "同步失败"
+            }
+            return await MainActor.run {
+                SourceRefreshResult(ok: false, version: sourceConfigVersion,
+                                    updatedAt: sourceConfigUpdatedAt, error: message)
+            }
+        }
     }
 
     // MARK: 源健康度与搜索缓存

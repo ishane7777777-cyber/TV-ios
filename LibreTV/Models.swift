@@ -22,6 +22,21 @@ struct SourceConfig: Identifiable, Codable, Hashable {
         self.isBuiltIn = isBuiltIn
     }
 
+    enum CodingKeys: String, CodingKey {
+        case key, name, url, detail, enabled, isBuiltIn
+    }
+
+    // 兼容远程配置：detail / enabled / isBuiltIn 缺省时按默认值处理
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        key = try container.decode(String.self, forKey: .key)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        url = try container.decodeIfPresent(String.self, forKey: .url) ?? ""
+        detail = try container.decodeIfPresent(String.self, forKey: .detail)
+        enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        isBuiltIn = try container.decodeIfPresent(Bool.self, forKey: .isBuiltIn) ?? true
+    }
+
     var apiBody: [String: Any] {
         var body: [String: Any] = ["key": key, "name": name, "url": url]
         if let detail = detail, !detail.isEmpty { body["detail"] = detail }
@@ -42,6 +57,31 @@ struct SourceConfig: Identifiable, Codable, Hashable {
         SourceConfig(key: "wj", name: "无尽资源", url: "https://api.wujinapi.me/api.php/provide/vod", detail: "https://api.wujinapi.me"),
         SourceConfig(key: "huya", name: "虎牙资源", url: "https://www.huyaapi.com/api.php/provide/vod", detail: "https://www.huyaapi.com")
     ]
+}
+
+// MARK: - 远程源配置
+
+struct RemoteSourceConfig: Codable {
+    var version: Int
+    var updatedAt: String
+    var sources: [SourceConfig]
+}
+
+struct CachedRemoteConfig: Codable {
+    var version: Int
+    var updatedAt: String
+    var fetchedAt: Date?
+    var sources: [SourceConfig]
+}
+
+struct SourceRefreshResult {
+    var ok: Bool
+    var changed: Bool = false
+    var added: Int = 0
+    var removed: Int = 0
+    var version: Int = 0
+    var updatedAt: String = ""
+    var error: String? = nil
 }
 
 // MARK: - 搜索
