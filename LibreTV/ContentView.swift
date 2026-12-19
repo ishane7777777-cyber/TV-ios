@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var store = AppStore()
     @State private var selection: Int = 0
+    @AppStorage("mytv.showLive") private var showLive = true
 
     init() {
         Theme.applyAppearance()
@@ -30,6 +31,15 @@ struct ContentView: View {
                     Text("我的")
                 }
                 .tag(2)
+
+            if showLive {
+                LiveView()
+                    .tabItem {
+                        Image(systemName: selection == 3 ? "tv.fill" : "tv")
+                        Text("直播")
+                    }
+                    .tag(3)
+            }
         }
         .accentColor(Theme.cyan)
         .environmentObject(store)

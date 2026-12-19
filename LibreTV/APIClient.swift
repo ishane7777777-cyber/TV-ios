@@ -607,6 +607,35 @@ final class APIClient {
         return data
     }
 
+    // MARK: 直播
+
+    func fetchLiveChannels() async throws -> LiveChannelsResponse {
+        guard let url = URL(string: base + "/api/live/channels") else { throw APIError.invalidURL }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 40
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let data = try await perform(request)
+        return try JSONDecoder().decode(LiveChannelsResponse.self, from: data)
+    }
+
+    func fetchLiveEpg(_ channelId: String) async throws -> LiveEpgResponse {
+        guard let encoded = channelId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let url = URL(string: base + "/api/live/epg?c=" + encoded) else {
+            throw APIError.invalidURL
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let data = try await perform(request)
+        return try JSONDecoder().decode(LiveEpgResponse.self, from: data)
+    }
+
+    /// 直播流统一走同源代理，避免明文 http 被 ATS 拦截
+    func liveStreamURL(_ urlString: String) -> URL? {
+        guard let encoded = urlString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return nil }
+        return URL(string: base + "/api/live/stream?url=" + encoded)
+    }
+
     // MARK: 内置
 
     private func perform(_ request: URLRequest) async throws -> Data {

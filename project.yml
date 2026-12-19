@@ -31,8 +31,8 @@ targets:
       path: LibreTV/Info.plist
       properties:
         CFBundleDisplayName: MyTV
-        CFBundleShortVersionString: "3.2.0"
-        CFBundleVersion: "13"
+        CFBundleShortVersionString: "3.1.0"
+        CFBundleVersion: "12"
         LSRequiresIPhoneOS: true
         UIRequiresFullScreen: true
         UILaunchScreen:

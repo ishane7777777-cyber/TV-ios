@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4E5F6000000000002 /* LiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E2D3C4B5A6000000000002 /* LiveView.swift */; };
+		A1B2C3D4E5F6000000000001 /* LiveModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E2D3C4B5A6000000000001 /* LiveModels.swift */; };
 		87E452B7732AD704F625BAC0 /* LibreTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16ECC4640CF6A0E860166516 /* LibreTVApp.swift */; };
 		9CCBB9AB16CE7D156EC7A00B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29F116D616415FFFDA3E4845 /* ContentView.swift */; };
 		9FE27D0B07B4BA53A0DD0B75 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0DE30FE98FA6B0400B4D7C8E /* Assets.xcassets */; };
@@ -27,6 +29,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F1E2D3C4B5A6000000000002 /* LiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveView.swift; sourceTree = "<group>"; };
+		F1E2D3C4B5A6000000000001 /* LiveModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveModels.swift; sourceTree = "<group>"; };
 		0DE30FE98FA6B0400B4D7C8E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		16ECC4640CF6A0E860166516 /* LibreTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreTVApp.swift; sourceTree = "<group>"; };
 		29F116D616415FFFDA3E4845 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -60,6 +64,8 @@
 		1604FABB12A24F50B8CFC267 /* LibreTV */ = {
 			isa = PBXGroup;
 			children = (
+				F1E2D3C4B5A6000000000002 /* LiveView.swift */,
+				F1E2D3C4B5A6000000000001 /* LiveModels.swift */,
 				F10000000000000000000001 /* APIClient.swift */,
 				F20000000000000000000002 /* AppStore.swift */,
 				0DE30FE98FA6B0400B4D7C8E /* Assets.xcassets */,
@@ -160,6 +166,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4E5F6000000000002 /* LiveView.swift in Sources */,
+				A1B2C3D4E5F6000000000001 /* LiveModels.swift in Sources */,
 				9CCBB9AB16CE7D156EC7A00B /* ContentView.swift in Sources */,
 				87E452B7732AD704F625BAC0 /* LibreTVApp.swift in Sources */,
 				A10000000000000000000001 /* APIClient.swift in Sources */,

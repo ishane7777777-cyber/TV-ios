@@ -16,6 +16,7 @@ private struct UpdateAlertInfo: Identifiable {
 struct ProfileView: View {
     @EnvironmentObject private var store: AppStore
     @State private var showClearConfirm = false
+    @AppStorage("mytv.showLive") private var showLive = true
 
     // 账号表单
     @State private var authMode: AuthMode = .login
@@ -680,6 +681,25 @@ struct ProfileView: View {
                     }
                     Spacer()
                     Toggle("", isOn: $store.filterAdult)
+                        .labelsHidden()
+                        .toggleStyle(SwitchToggleStyle(tint: Theme.cyan))
+                }
+                .padding(13)
+
+                Divider().background(Theme.line)
+
+                HStack(spacing: 12) {
+                    settingIcon("tv.fill", tint: Theme.violet, bg: Theme.violet.opacity(0.12))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("显示直播入口")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundColor(Theme.text)
+                        Text("关闭后底部导航不再显示「直播」")
+                            .font(.system(size: 9.5))
+                            .foregroundColor(Theme.sub2)
+                    }
+                    Spacer()
+                    Toggle("", isOn: $showLive)
                         .labelsHidden()
                         .toggleStyle(SwitchToggleStyle(tint: Theme.cyan))
                 }
