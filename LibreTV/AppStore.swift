@@ -21,11 +21,23 @@ final class AppStore: ObservableObject {
     /// 首页搜索入口跳到发现页时置位，发现页消费后清零（纯 UI 状态，不持久化）
     @Published var focusDiscoverSearch = false
 
+    /// 账号登录态
+    @Published private(set) var currentUser: AuthUser?
+    @Published private(set) var authToken: String?
+    @Published private(set) var isSyncingHistory = false
+    @Published private(set) var lastSyncAt: Date?
+
     /// 远程源配置版本信息（用于源管理页展示）
     @Published private(set) var sourceConfigVersion: Int = 0
     @Published private(set) var sourceConfigUpdatedAt: String = ""
 
     private var remoteConfig: CachedRemoteConfig?
+
+    /// 删除墓碑：key=item.id，value=Unix 毫秒
+    private var tombstones: [String: Int64] = [:]
+    /// 正在应用服务端结果时置位，避免写回本地时再次触发上传
+    private var isApplyingRemote = false
+    private var syncDebounceTask: Task<Void, Never>?
 
     private enum Keys {
         static let sources = "libretv.sources.v1"
@@ -34,6 +46,8 @@ final class AppStore: ObservableObject {
         static let filterAdult = "libretv.filterAdult"
         static let sourceStats = "libretv.sourceStats.v1"
         static let remoteConfig = "libretv.remoteConfig.v1"
+        static let auth = "libretv.auth.v1"
+        static let tombstones = "libretv.tombstones.v1"
     }
 
     init() {
@@ -85,9 +99,28 @@ final class AppStore: ObservableObject {
             sources = Self.mergeWithRemote(sources: sources, remote: cached.sources).sources
         }
 
+        // 加载本地登录态与删除墓碑
+        if let data = defaults.data(forKey: Keys.auth),
+           let session = try? JSONDecoder().decode(AuthSession.self, from: data),
+           !session.token.isEmpty {
+            authToken = session.token
+            currentUser = session.user
+        }
+        if let data = defaults.data(forKey: Keys.tombstones),
+           let decoded = try? JSONDecoder().decode([String: Int64].self, from: data) {
+            tombstones = decoded
+        }
+
         // 启动后静默拉取远程源配置，失败时继续使用本地缓存/内置源
         Task { [weak self] in
             _ = await self?.refreshSources()
+        }
+
+        // 有 token 时校验登录态，401 清理
+        if authToken != nil {
+            Task { [weak self] in
+                await self?.validateSession()
+            }
         }
     }
 
@@ -327,6 +360,10 @@ final class AppStore: ObservableObject {
 
     // MARK: 历史
 
+    private static func nowMs() -> Int64 {
+        Int64(Date().timeIntervalSince1970 * 1000)
+    }
+
     func historyEntry(for item: SearchItem) -> HistoryEntry? {
         history.first { $0.item.id == item.id }
     }
@@ -349,14 +386,179 @@ final class AppStore: ObservableObject {
         if history.count > 60 {
             history = Array(history.prefix(60))
         }
+        tombstones[item.id] = Self.nowMs()
+        persistTombstones()
+        scheduleHistorySync()
     }
 
     func removeHistory(_ entry: HistoryEntry) {
         history.removeAll { $0.item.id == entry.item.id }
+        tombstones[entry.item.id] = Self.nowMs()
+        persistTombstones()
+        scheduleHistorySync()
     }
 
     func clearHistory() {
+        let now = Self.nowMs()
+        for entry in history {
+            tombstones[entry.item.id] = now
+        }
+        persistTombstones()
         history = []
+        scheduleHistorySync()
+    }
+
+    // MARK: 账号与观看记录同步
+
+    var isLoggedIn: Bool { authToken != nil }
+
+    /// 登录 / 注册。成功返回 nil，失败返回可展示的错误文案。
+    func authenticate(register: Bool, username: String, password: String, nickname: String?) async -> String? {
+        do {
+            let session: AuthSession
+            if register {
+                session = try await APIClient.shared.register(username: username, password: password, nickname: nickname)
+            } else {
+                session = try await APIClient.shared.login(username: username, password: password)
+            }
+            await MainActor.run {
+                self.authToken = session.token
+                self.currentUser = session.user
+                self.persistAuth()
+            }
+            await syncHistoryNow()
+            return nil
+        } catch {
+            return Self.authErrorText(error)
+        }
+    }
+
+    /// 启动校验：token 失效（401）时清理登录态，网络异常时保留。
+    func validateSession() async {
+        guard let token = authToken else { return }
+        do {
+            let user = try await APIClient.shared.fetchMe(token: token)
+            await MainActor.run { self.currentUser = user }
+            await syncHistoryNow()
+        } catch APIError.badStatus(let code) where code == 401 {
+            await MainActor.run { self.clearAuth() }
+        } catch {
+            // 网络异常时保留本地登录态，等待用户下次操作
+        }
+    }
+
+    func signOut() async {
+        if let token = authToken {
+            await APIClient.shared.logout(token: token)
+        }
+        await MainActor.run { self.clearAuth() }
+    }
+
+    private func clearAuth() {
+        authToken = nil
+        currentUser = nil
+        lastSyncAt = nil
+        UserDefaults.standard.removeObject(forKey: Keys.auth)
+    }
+
+    private func persistAuth() {
+        guard let token = authToken, let user = currentUser else { return }
+        if let data = try? JSONEncoder().encode(AuthSession(token: token, user: user)) {
+            UserDefaults.standard.set(data, forKey: Keys.auth)
+        }
+    }
+
+    private func persistTombstones() {
+        if let data = try? JSONEncoder().encode(tombstones) {
+            UserDefaults.standard.set(data, forKey: Keys.tombstones)
+        }
+    }
+
+    private static func authErrorText(_ error: Error) -> String {
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .timedOut: return "请求超时，请稍后重试"
+            case .notConnectedToInternet, .networkConnectionLost: return "网络不可用"
+            default: return "网络异常，请稍后重试"
+            }
+        }
+        if let localized = error as? LocalizedError, let message = localized.errorDescription, !message.isEmpty {
+            return message
+        }
+        return "操作失败，请稍后重试"
+    }
+
+    /// 本地观看记录变更后防抖 1.5 秒再同步
+    func scheduleHistorySync() {
+        guard authToken != nil, !isApplyingRemote else { return }
+        syncDebounceTask?.cancel()
+        syncDebounceTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if Task.isCancelled { return }
+            await self?.syncHistoryNow()
+        }
+    }
+
+    func syncHistoryNow() async {
+        guard let token = authToken, !isApplyingRemote else { return }
+        await MainActor.run { self.isSyncingHistory = true }
+
+        let localItems: [HistorySyncItem] = history.map { entry in
+            HistorySyncItem(
+                key: entry.item.id,
+                item: entry.item,
+                episodeIndex: entry.episodeIndex,
+                progress: entry.progress,
+                duration: entry.duration,
+                updatedAt: Int64(entry.updatedAt.timeIntervalSince1970 * 1000)
+            )
+        }
+        let localKeys = Set(localItems.map { $0.key })
+        // 本地仍有观看记录的 key 不作为删除上传，避免刚更新的进度被墓碑覆盖
+        let deleted: [HistoryTombstone] = tombstones
+            .filter { !localKeys.contains($0.key) }
+            .map { HistoryTombstone(key: $0.key, updatedAt: $0.value) }
+
+        do {
+            let response = try await APIClient.shared.pushHistory(token: token, items: localItems, deleted: deleted)
+            await MainActor.run {
+                self.isApplyingRemote = true
+                defer {
+                    self.isApplyingRemote = false
+                    self.isSyncingHistory = false
+                }
+                if let items = response.items {
+                    let merged: [HistoryEntry] = items.compactMap { syncItem in
+                        guard !syncItem.key.isEmpty else { return nil }
+                        return HistoryEntry(
+                            item: syncItem.item,
+                            episodeIndex: syncItem.episodeIndex,
+                            progress: syncItem.progress,
+                            duration: syncItem.duration,
+                            updatedAt: Date(timeIntervalSince1970: Double(syncItem.updatedAt) / 1000)
+                        )
+                    }.sorted { $0.updatedAt > $1.updatedAt }
+                    self.history = merged
+                }
+                if let serverDeleted = response.deleted {
+                    let itemKeys = Set((response.items ?? []).map { $0.key })
+                    var next: [String: Int64] = [:]
+                    for tomb in serverDeleted where !itemKeys.contains(tomb.key) {
+                        next[tomb.key] = tomb.updatedAt
+                    }
+                    self.tombstones = next
+                    self.persistTombstones()
+                }
+                self.lastSyncAt = Date()
+            }
+        } catch APIError.badStatus(let code) where code == 401 {
+            await MainActor.run {
+                self.clearAuth()
+                self.isSyncingHistory = false
+            }
+        } catch {
+            await MainActor.run { self.isSyncingHistory = false }
+        }
     }
 
     // MARK: 搜索分组

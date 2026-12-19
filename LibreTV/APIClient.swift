@@ -154,9 +154,15 @@ final class APIClient {
         let ranked = store.rankedSources(sources)
         let fast = Array(ranked.prefix(APIClient.fastSourceCount))
         let slow = Array(ranked.dropFirst(APIClient.fastSourceCount))
-        let first = (try? await searchBatch(keyword: keyword, sources: fast, filterAdult: filterAdult))
-            ?? (try? await searchBatch(keyword: keyword, sources: ranked, filterAdult: filterAdult))
-            ?? []
+        // ?? 的右操作数是 @autoclosure，不能在其中 await，改成分步取值
+        var first: [SearchItem] = []
+        if let fastResult = try? await searchBatch(keyword: keyword, sources: fast, filterAdult: filterAdult) {
+            first = fastResult
+        }
+        if first.isEmpty,
+           let fullResult = try? await searchBatch(keyword: keyword, sources: ranked, filterAdult: filterAdult) {
+            first = fullResult
+        }
         if !first.isEmpty { store.cacheSearch(key: cacheKey, items: first) }
         if !slow.isEmpty {
             Task {
@@ -453,6 +459,152 @@ final class APIClient {
     static func proxyImage(_ url: String) -> String {
         guard let encoded = url.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return url }
         return "https://tv.19lab.top/api/proxy?url=" + encoded
+    }
+
+    // MARK: 检查更新
+
+    func checkUpdate(version: String, build: String) async throws -> UpdateCheckResult {
+        var components = URLComponents(string: base + "/api/update")
+        components?.queryItems = [
+            URLQueryItem(name: "platform", value: "ios"),
+            URLQueryItem(name: "version", value: version),
+            URLQueryItem(name: "build", value: build)
+        ]
+        guard let url = components?.url else { throw APIError.invalidURL }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let data = try await perform(request)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw APIError.decoding("更新信息格式异常")
+        }
+        if let ok = root["ok"] as? Bool, ok == false {
+            throw APIError.server((root["error"] as? String) ?? "检查更新失败")
+        }
+        var latest: UpdateRelease?
+        if let latestObj = root["latest"] as? [String: Any],
+           let latestData = try? JSONSerialization.data(withJSONObject: latestObj) {
+            latest = try? JSONDecoder().decode(UpdateRelease.self, from: latestData)
+        }
+        return UpdateCheckResult(
+            ok: true,
+            hasUpdate: (root["hasUpdate"] as? Bool) ?? false,
+            latest: latest,
+            downloadPage: root["downloadPage"] as? String,
+            error: nil
+        )
+    }
+
+    // MARK: 账号
+
+    func register(username: String, password: String, nickname: String?, device: String = "ios") async throws -> AuthSession {
+        var payload: [String: Any] = ["username": username, "password": password, "device": device]
+        if let nickname = nickname, !nickname.isEmpty { payload["nickname"] = nickname }
+        return try await authRequest(path: "/api/auth/register", payload: payload)
+    }
+
+    func login(username: String, password: String, device: String = "ios") async throws -> AuthSession {
+        let payload: [String: Any] = ["username": username, "password": password, "device": device]
+        return try await authRequest(path: "/api/auth/login", payload: payload)
+    }
+
+    private func authRequest(path: String, payload: [String: Any]) async throws -> AuthSession {
+        guard let url = URL(string: base + path) else { throw APIError.invalidURL }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 20
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+        let data = try await performAuth(request)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw APIError.decoding("账号数据格式异常")
+        }
+        guard let token = root["token"] as? String, !token.isEmpty,
+              let userObj = root["user"] as? [String: Any],
+              let userData = try? JSONSerialization.data(withJSONObject: userObj),
+              let user = try? JSONDecoder().decode(AuthUser.self, from: userData) else {
+            throw APIError.server((root["error"] as? String) ?? "账号操作失败")
+        }
+        return AuthSession(token: token, user: user)
+    }
+
+    func fetchMe(token: String) async throws -> AuthUser {
+        let data = try await authorizedGET(path: "/api/auth/me", token: token)
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let userObj = root["user"] as? [String: Any],
+              let userData = try? JSONSerialization.data(withJSONObject: userObj),
+              let user = try? JSONDecoder().decode(AuthUser.self, from: userData) else {
+            throw APIError.decoding("账号信息格式异常")
+        }
+        return user
+    }
+
+    func logout(token: String) async {
+        guard let url = URL(string: base + "/api/auth/logout") else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        _ = try? await performAuth(request)
+    }
+
+    // MARK: 观看记录同步
+
+    private struct HistoryPushBody: Codable {
+        var items: [HistorySyncItem]
+        var deleted: [HistoryTombstone]
+    }
+
+    func fetchHistory(token: String) async throws -> HistorySyncResponse {
+        let data = try await authorizedGET(path: "/api/history", token: token)
+        return try decodeHistory(data)
+    }
+
+    func pushHistory(token: String, items: [HistorySyncItem], deleted: [HistoryTombstone]) async throws -> HistorySyncResponse {
+        guard let url = URL(string: base + "/api/history") else { throw APIError.invalidURL }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 20
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONEncoder().encode(HistoryPushBody(items: items, deleted: deleted))
+        let data = try await performAuth(request)
+        return try decodeHistory(data)
+    }
+
+    private func decodeHistory(_ data: Data) throws -> HistorySyncResponse {
+        do {
+            return try JSONDecoder().decode(HistorySyncResponse.self, from: data)
+        } catch {
+            throw APIError.decoding("观看记录数据格式异常")
+        }
+    }
+
+    private func authorizedGET(path: String, token: String) async throws -> Data {
+        guard let url = URL(string: base + path) else { throw APIError.invalidURL }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        return try await performAuth(request)
+    }
+
+    /// 带鉴权的请求：401 保留原始状态码（调用方清理登录态），其余错误提取服务端 error 文案。
+    private func performAuth(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APIError.badStatus(-1) }
+        if http.statusCode == 401 { throw APIError.badStatus(401) }
+        guard (200..<300).contains(http.statusCode) else {
+            if let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let message = root["error"] as? String, !message.isEmpty {
+                throw APIError.server(message)
+            }
+            throw APIError.badStatus(http.statusCode)
+        }
+        return data
     }
 
     // MARK: 内置

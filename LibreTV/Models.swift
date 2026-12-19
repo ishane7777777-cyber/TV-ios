@@ -321,6 +321,114 @@ struct HistoryEntry: Identifiable, Codable, Hashable {
     }
 }
 
+// MARK: - 应用更新
+
+struct UpdateRelease: Codable {
+    var name: String?
+    var version: String
+    var build: Int?
+    var url: String?
+    var externalUrl: String?
+    var publishedAt: String?
+    var summary: String?
+    var notes: [String]?
+    var tip: String?
+
+    enum CodingKeys: String, CodingKey {
+        case name, version, build, url, externalUrl, publishedAt, summary, notes, tip
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try? c.decode(String.self, forKey: .name)
+        version = (try? c.decode(String.self, forKey: .version)) ?? ""
+        if let n = try? c.decode(Int.self, forKey: .build) {
+            build = n
+        } else if let s = try? c.decode(String.self, forKey: .build) {
+            build = Int(s)
+        } else {
+            build = nil
+        }
+        url = try? c.decode(String.self, forKey: .url)
+        externalUrl = try? c.decode(String.self, forKey: .externalUrl)
+        publishedAt = try? c.decode(String.self, forKey: .publishedAt)
+        summary = try? c.decode(String.self, forKey: .summary)
+        notes = try? c.decode([String].self, forKey: .notes)
+        tip = try? c.decode(String.self, forKey: .tip)
+    }
+}
+
+struct UpdateCheckResult {
+    var ok: Bool
+    var hasUpdate: Bool
+    var latest: UpdateRelease?
+    var downloadPage: String?
+    var error: String?
+}
+
+// MARK: - 账号
+
+struct AuthUser: Codable, Equatable {
+    var id: String
+    var username: String
+    var nickname: String?
+
+    var displayName: String {
+        if let nickname = nickname, !nickname.isEmpty { return nickname }
+        return username
+    }
+
+    enum CodingKeys: String, CodingKey { case id, username, nickname }
+
+    init(id: String, username: String, nickname: String?) {
+        self.id = id
+        self.username = username
+        self.nickname = nickname
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        if let s = try? c.decode(String.self, forKey: .id) {
+            id = s
+        } else if let n = try? c.decode(Int64.self, forKey: .id) {
+            id = String(n)
+        } else {
+            id = ""
+        }
+        username = (try? c.decode(String.self, forKey: .username)) ?? ""
+        nickname = try? c.decode(String.self, forKey: .nickname)
+    }
+}
+
+struct AuthSession: Codable {
+    var token: String
+    var user: AuthUser
+}
+
+// MARK: - 观看记录同步
+
+struct HistorySyncItem: Codable {
+    var key: String
+    var item: SearchItem
+    var episodeIndex: Int
+    var progress: Double
+    var duration: Double
+    var updatedAt: Int64
+}
+
+struct HistoryTombstone: Codable {
+    var key: String
+    var updatedAt: Int64
+}
+
+struct HistorySyncResponse: Codable {
+    var ok: Bool
+    var items: [HistorySyncItem]?
+    var deleted: [HistoryTombstone]?
+    var updatedAt: Int64?
+    var error: String?
+}
+
 // MARK: - 解码辅助
 
 extension KeyedDecodingContainer {
